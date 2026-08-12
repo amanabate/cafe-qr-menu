@@ -233,6 +233,45 @@ async function main() {
   }
   console.log(`  ✅  ${items.length} menu items seeded`);
 
+  // ─── Tables ──────────────────────────────────────────────────────────────────
+  const tables = [
+    { id: 'TBL-001', name: 'Table 1', location: 'Indoor Main Floor', status: 'ACTIVE' as const, qrCodeUrl: 'https://artisancafe.et/qr/TBL-001' },
+    { id: 'TBL-002', name: 'Table 2', location: 'Indoor Window', status: 'ACTIVE' as const, qrCodeUrl: 'https://artisancafe.et/qr/TBL-002' },
+    { id: 'TBL-003', name: 'Table 3', location: 'Patio / Terrace', status: 'ACTIVE' as const, qrCodeUrl: 'https://artisancafe.et/qr/TBL-003' },
+    { id: 'TBL-004', name: 'Table 4', location: 'VIP Lounge', status: 'ACTIVE' as const, qrCodeUrl: 'https://artisancafe.et/qr/TBL-004' },
+    { id: 'TBL-012', name: 'Table 12', location: 'Indoor Corner', status: 'ACTIVE' as const, qrCodeUrl: 'https://artisancafe.et/qr/TBL-012' },
+  ];
+
+  for (const table of tables) {
+    await prisma.table.upsert({
+      where: { id: table.id },
+      update: table,
+      create: table,
+    });
+  }
+  console.log(`  ✅  ${tables.length} tables seeded`);
+
+  // ─── Settings ────────────────────────────────────────────────────────────────
+  await prisma.cafeSettings.upsert({
+    where: { id: 'default' },
+    update: {},
+    create: {
+      id: 'default',
+      cafeName: 'Artisan Café',
+      tagline: 'Specialty Coffee & Artisan Pastries',
+      phone: '+251 91 123 4567',
+      email: 'info@artisancafe.com',
+      address: 'Bole Road, Addis Ababa, Ethiopia',
+      currency: 'ETB',
+      taxRate: 15.0,
+      serviceCharge: 5.0,
+      autoPrint: true,
+      soundAlerts: true,
+      defaultLanguage: 'en',
+    },
+  });
+  console.log('  ✅  Café settings seeded');
+
   // ─── Admin user ─────────────────────────────────────────────────────────────
   const adminEmail = 'admin@artisancafe.et';
   const adminPassword = 'admin1234';
@@ -243,8 +282,16 @@ async function main() {
     update: {},
     create: { email: adminEmail, passwordHash, role: 'ADMIN' },
   });
-  console.log(`  ✅  Admin user: ${adminEmail} / ${adminPassword}`);
 
+  const adminCom = 'admin@artisancafe.com';
+  const comHash = await bcrypt.hash('admin123', 12);
+  await prisma.user.upsert({
+    where: { email: adminCom },
+    update: {},
+    create: { email: adminCom, passwordHash: comHash, role: 'ADMIN' },
+  });
+
+  console.log(`  ✅  Admin users seeded`);
   console.log('✅  Seeding complete.');
 }
 

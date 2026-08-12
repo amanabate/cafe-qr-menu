@@ -51,6 +51,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { WaiterRequest } from '@/app/page';
 import { playWaiterAlarmSound } from '@/lib/audio';
+import { categoriesApi, tablesApi, settingsApi, menuItemsApi } from '@/lib/api';
 
 export interface CategoryItem {
   id: string;
@@ -109,6 +110,45 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
     prevPendingCountRef.current = pendingCount;
   }, [waiterRequests, soundEnabled]);
+
+  useEffect(() => {
+    async function loadAdminBackendData() {
+      try {
+        const apiCats = await categoriesApi.list();
+        if (apiCats && apiCats.length > 0) {
+          setCategories(
+            apiCats.map((c) => ({
+              id: c.id,
+              name: c.name,
+              icon: c.icon,
+              description: c.description ?? '',
+              status: c.status,
+            }))
+          );
+        }
+      } catch {
+        // Fallback to static initial state
+      }
+
+      try {
+        const apiTables = await tablesApi.list();
+        if (apiTables && apiTables.length > 0) {
+          setTables(
+            apiTables.map((t) => ({
+              id: t.id,
+              name: t.name,
+              location: t.location,
+              status: t.status,
+            }))
+          );
+        }
+      } catch {
+        // Fallback to static initial state
+      }
+    }
+
+    loadAdminBackendData();
+  }, []);
 
   // Image input mode for item modal ('upload' | 'url')
   const [imageInputMode, setImageInputMode] = useState<'upload' | 'url'>('upload');
@@ -187,27 +227,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setIsCategoryModalOpen(true);
   };
 
-  const handleSaveCategory = (e: React.FormEvent) => {
+  const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = {
+      name: catName || 'New Category',
+      icon: catIcon || '☕',
+      description: catDescription || 'Fresh offerings',
+      status: catStatus,
+    };
+
     if (editingCategory) {
       setCategories(
         categories.map((c) =>
-          c.id === editingCategory.id
-            ? { ...c, name: catName, icon: catIcon, description: catDescription, status: catStatus }
-            : c
+          c.id === editingCategory.id ? { ...c, ...payload } : c
         )
       );
+      categoriesApi.update(editingCategory.id, payload).catch(() => {});
     } else {
-      setCategories([
-        ...categories,
-        {
-          id: `cat-${Date.now()}`,
-          name: catName || 'New Category',
-          icon: catIcon || '☕',
-          description: catDescription || 'Fresh offerings',
-          status: catStatus,
-        },
-      ]);
+      const newCat: CategoryItem = {
+        id: `cat-${Date.now()}`,
+        ...payload,
+      };
+      setCategories([...categories, newCat]);
+      categoriesApi.create(payload).catch(() => {});
     }
     setIsCategoryModalOpen(false);
   };
@@ -215,18 +257,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleDeleteCategory = (id: string) => {
     if (confirm('Are you sure you want to delete this category?')) {
       setCategories(categories.filter((c) => c.id !== id));
+      categoriesApi.delete(id).catch(() => {});
       setIsCategoryModalOpen(false);
     }
   };
 
   const handleToggleCategoryStatus = (id: string) => {
+    const target = categories.find((c) => c.id === id);
+    if (!target) return;
+    const newStatus = target.status === 'VISIBLE' ? 'HIDDEN' : 'VISIBLE';
     setCategories(
       categories.map((c) =>
-        c.id === id
-          ? { ...c, status: c.status === 'VISIBLE' ? 'HIDDEN' : 'VISIBLE' }
-          : c
+        c.id === id ? { ...c, status: newStatus } : c
       )
     );
+    categoriesApi.update(id, { status: newStatus }).catch(() => {});
   };
 
   const handleMoveCategory = (index: number, direction: 'UP' | 'DOWN') => {

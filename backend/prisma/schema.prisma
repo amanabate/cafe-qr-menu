@@ -126,3 +126,39 @@ enum CallStatus {
   PENDING
   SERVED
 }
+
+// ─── Tables & QR ──────────────────────────────────────────────────────────────
+
+model Table {
+  id        String      @id @default(cuid())
+  name      String
+  location  String
+  status    TableStatus @default(ACTIVE)
+  qrCodeUrl String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+enum TableStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// ─── Settings ─────────────────────────────────────────────────────────────────
+
+model CafeSettings {
+  id              String   @id @default("default")
+  cafeName        String   @default("Artisan Café")
+  tagline         String   @default("Specialty Coffee & Artisan Pastries")
+  phone           String   @default("+251 91 123 4567")
+  email           String   @default("info@artisancafe.com")
+  address         String   @default("Bole Road, Addis Ababa, Ethiopia")
+  currency        String   @default("ETB")
+  taxRate         Float    @default(15.0)
+  serviceCharge   Float    @default(5.0)
+  autoPrint       Boolean  @default(true)
+  soundAlerts     Boolean  @default(true)
+  defaultLanguage String   @default("en")
+  updatedAt       DateTime @updatedAt
+}
+

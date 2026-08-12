@@ -170,6 +170,32 @@ export const ordersApi = {
     }),
 };
 
+export interface ApiTable {
+  id: string;
+  name: string;
+  location: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  qrCodeUrl?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApiCafeSettings {
+  id: string;
+  cafeName: string;
+  tagline: string;
+  phone: string;
+  email: string;
+  address: string;
+  currency: string;
+  taxRate: number;
+  serviceCharge: number;
+  autoPrint: boolean;
+  soundAlerts: boolean;
+  defaultLanguage: string;
+  updatedAt: string;
+}
+
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 
 export const authApi = {
@@ -182,4 +208,41 @@ export const authApi = {
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
 
   me: () => request<{ id: string; email: string; role: string }>('/auth/me'),
+};
+
+// ─── Tables ───────────────────────────────────────────────────────────────────
+
+export const tablesApi = {
+  list: () => request<ApiTable[]>('/tables'),
+  get: (id: string) => request<ApiTable>(`/tables/${id}`),
+  create: (data: Partial<ApiTable>) =>
+    request<ApiTable>('/tables', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: Partial<ApiTable>) =>
+    request<ApiTable>(`/tables/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  delete: (id: string) => request<void>(`/tables/${id}`, { method: 'DELETE' }),
+};
+
+// ─── Settings ─────────────────────────────────────────────────────────────────
+
+export const settingsApi = {
+  get: () => request<ApiCafeSettings>('/settings'),
+  update: (data: Partial<ApiCafeSettings>) =>
+    request<ApiCafeSettings>('/settings', { method: 'PUT', body: JSON.stringify(data) }),
+};
+
+// ─── Analytics ────────────────────────────────────────────────────────────────
+
+export const analyticsApi = {
+  summary: () =>
+    request<{
+      totalOrders: number;
+      pendingOrders: number;
+      totalMenuItems: number;
+      activeCategories: number;
+      pendingWaiterCalls: number;
+    }>('/analytics/summary'),
+  ordersByDay: (days = 30) =>
+    request<{ date: string; count: number; revenue: number }[]>(`/analytics/orders-by-day?days=${days}`),
+  topItems: (limit = 5) =>
+    request<{ menuItem: ApiMenuItem; totalQuantity: number }[]>(`/analytics/top-items?limit=${limit}`),
 };

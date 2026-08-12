@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Navbar } from '@/components/Navbar';
 import { Hero } from '@/components/Hero';
@@ -16,6 +16,7 @@ import { LoginModal } from '@/components/LoginModal';
 import { AdminPanel } from '@/components/AdminPanel';
 import { MENU_ITEMS, MenuItem } from '@/data/menu';
 import { playWaiterAlarmSound } from '@/lib/audio';
+import { menuItemsApi, waiterCallsApi } from '@/lib/api';
 
 export interface WaiterRequest {
   id: string;
@@ -39,6 +40,61 @@ export default function HomePage() {
       status: 'PENDING',
     },
   ]);
+
+  // Fetch live menu items and waiter calls from backend if accessible
+  useEffect(() => {
+    async function loadBackendData() {
+      try {
+        const apiItems = await menuItemsApi.list();
+        if (apiItems && apiItems.length > 0) {
+          const mapped: MenuItem[] = apiItems.map((item) => ({
+            id: item.id,
+            name: item.name,
+            name_en: item.name_en ?? undefined,
+            name_om: item.name_om ?? undefined,
+            name_am: item.name_am ?? undefined,
+            category: item.category.name as MenuItem['category'],
+            subType: item.subType ?? undefined,
+            price: item.price,
+            currency: item.currency,
+            description: item.description,
+            description_en: item.description_en ?? undefined,
+            description_om: item.description_om ?? undefined,
+            description_am: item.description_am ?? undefined,
+            image: item.image,
+            status: item.status,
+            popular: item.isPopular,
+            featured: item.isFeatured,
+            calories: item.calories ?? undefined,
+            prepTime: item.prepTime ?? undefined,
+            vegetarian: item.isVegetarian,
+            spicy: item.isSpicy,
+            nuts: item.containsNuts,
+          }));
+          setMenuItems(mapped);
+        }
+      } catch {
+        // Fallback to static menu items if backend is offline or starting
+      }
+
+      try {
+        const apiCalls = await waiterCallsApi.list();
+        if (apiCalls && apiCalls.length >= 0) {
+          const mappedCalls: WaiterRequest[] = apiCalls.map((c) => ({
+            id: c.id,
+            tableNumber: c.tableNumber,
+            requestedAt: new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            status: c.status,
+          }));
+          setWaiterRequests(mappedCalls);
+        }
+      } catch {
+        // Fallback to initial local state
+      }
+    }
+
+    loadBackendData();
+  }, []);
 
   // Cart state
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -83,6 +139,9 @@ export default function HomePage() {
     setWaiterRequests((prev) => [newReq, ...prev]);
     playWaiterAlarmSound();
 
+    // Fire & forget backend persistence call
+    waiterCallsApi.create(normalizedTable).catch(() => {});
+
     return {
       success: true,
       message: `🔔 Waiter notified for ${normalizedTable}! Staff is on the way.`,
@@ -93,6 +152,7 @@ export default function HomePage() {
     setWaiterRequests((prev) =>
       prev.map((r) => (r.id === id ? { ...r, status: 'SERVED' } : r)),
     );
+    waiterCallsApi.markServed(id).catch(() => {});
   };
 
   const handleAddToCart = (

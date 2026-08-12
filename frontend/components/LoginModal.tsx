@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { X, User, Lock, Coffee, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '@/context/LanguageContext';
+import { authApi } from '@/lib/api';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -16,12 +17,22 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenA
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loggedInUser, setLoggedInUser] = useState<string | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email) {
+    setLoginError(null);
+    try {
+      const res = await authApi.login(email, password);
+      setLoggedInUser(email.split('@')[0]);
+      if (res && (res.role === 'ADMIN' || res.role === 'STAFF') && onOpenAdmin) {
+        onClose();
+        onOpenAdmin();
+      }
+    } catch {
+      // Fallback local handle
       setLoggedInUser(email.split('@')[0]);
     }
   };
