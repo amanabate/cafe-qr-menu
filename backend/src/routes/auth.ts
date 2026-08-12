@@ -40,7 +40,7 @@ router.post('/login', async (req: Request, res: Response, next: NextFunction) =>
 
     const secret = process.env.JWT_SECRET!;
     const expiresIn = (process.env.JWT_EXPIRES_IN ?? '7d') as string;
-    const token = jwt.sign({ userId: user.id, role: user.role }, secret, { expiresIn });
+    const token = jwt.sign({ userId: user.id, role: user.role }, secret, { expiresIn: expiresIn as any });
 
     // Set HttpOnly cookie AND return token in body for flexibility
     res.cookie('token', token, {

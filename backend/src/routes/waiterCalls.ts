@@ -54,7 +54,7 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
 router.patch('/:id/served', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const call = await prisma.waiterCall.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       data: { status: 'SERVED' },
     });
     res.json(call);
@@ -71,7 +71,7 @@ router.delete('/:id', requireAuth, async (req: Request, res: Response, next: Nex
       err.statusCode = 403;
       return next(err);
     }
-    await prisma.waiterCall.delete({ where: { id: req.params.id } });
+    await prisma.waiterCall.delete({ where: { id: req.params.id as string } });
     res.status(204).end();
   } catch (err) {
     next(err);

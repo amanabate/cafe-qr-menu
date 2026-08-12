@@ -58,7 +58,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
 router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const item = await prisma.menuItem.findUnique({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       include: { category: { select: { id: true, name: true, icon: true } } },
     });
     if (!item) {
@@ -90,7 +90,7 @@ router.put('/:id', requireAdmin, async (req: Request, res: Response, next: NextF
   try {
     const data = UpdateMenuItemSchema.parse(req.body);
     const item = await prisma.menuItem.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       data,
       include: { category: { select: { id: true, name: true, icon: true } } },
     });
@@ -103,7 +103,7 @@ router.put('/:id', requireAdmin, async (req: Request, res: Response, next: NextF
 // DELETE /api/menu-items/:id  (admin only)
 router.delete('/:id', requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    await prisma.menuItem.delete({ where: { id: req.params.id } });
+    await prisma.menuItem.delete({ where: { id: req.params.id as string } });
     res.status(204).end();
   } catch (err) {
     next(err);

@@ -50,7 +50,7 @@ router.get('/', requireAuth, async (req: Request, res: Response, next: NextFunct
 router.get('/:id', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const order = await prisma.order.findUnique({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       include: {
         items: {
           include: {
@@ -132,7 +132,7 @@ router.patch(
     try {
       const { status } = UpdateStatusSchema.parse(req.body);
       const order = await prisma.order.update({
-        where: { id: req.params.id },
+        where: { id: req.params.id as string },
         data: { status },
         include: {
           items: {
@@ -157,7 +157,7 @@ router.delete('/:id', requireAuth, async (req: Request, res: Response, next: Nex
       err.statusCode = 403;
       return next(err);
     }
-    await prisma.order.delete({ where: { id: req.params.id } });
+    await prisma.order.delete({ where: { id: req.params.id as string } });
     res.status(204).end();
   } catch (err) {
     next(err);

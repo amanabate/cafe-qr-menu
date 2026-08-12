@@ -32,7 +32,7 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
 router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const category = await prisma.category.findUnique({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       include: { _count: { select: { menuItems: true } } },
     });
     if (!category) {
@@ -61,7 +61,7 @@ router.put('/:id', requireAdmin, async (req: Request, res: Response, next: NextF
   try {
     const data = UpdateCategorySchema.parse(req.body);
     const category = await prisma.category.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       data,
     });
     res.json(category);
@@ -73,7 +73,7 @@ router.put('/:id', requireAdmin, async (req: Request, res: Response, next: NextF
 // DELETE /api/categories/:id  (admin only)
 router.delete('/:id', requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    await prisma.category.delete({ where: { id: req.params.id } });
+    await prisma.category.delete({ where: { id: req.params.id as string } });
     res.status(204).end();
   } catch (err) {
     next(err);
