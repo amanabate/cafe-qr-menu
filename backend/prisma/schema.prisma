@@ -1,0 +1,128 @@
+// Prisma schema for Artisan Café QR Menu
+// Category → MenuItem  (no separate Menu model)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(STAFF)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+enum Role {
+  ADMIN
+  STAFF
+}
+
+// ─── Menu ─────────────────────────────────────────────────────────────────────
+
+model Category {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  icon        String       @default("☕")
+  description String?
+  status      CatStatus    @default(VISIBLE)
+  sortOrder   Int          @default(0)
+  menuItems   MenuItem[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+enum CatStatus {
+  VISIBLE
+  HIDDEN
+}
+
+model MenuItem {
+  id             String      @id @default(cuid())
+  categoryId     String
+  category       Category    @relation(fields: [categoryId], references: [id])
+  name           String
+  name_en        String?
+  name_om        String?
+  name_am        String?
+  description    String
+  description_en String?
+  description_om String?
+  description_am String?
+  price          Float
+  currency       String      @default("ETB")
+  image          String
+  status         ItemStatus  @default(AVAILABLE)
+  isFeatured     Boolean     @default(false)
+  isPopular      Boolean     @default(false)
+  subType        String?
+  calories       String?
+  prepTime       String?
+  isVegetarian   Boolean     @default(false)
+  isSpicy        Boolean     @default(false)
+  containsNuts   Boolean     @default(false)
+  sortOrder      Int         @default(0)
+  orderItems     OrderItem[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+}
+
+enum ItemStatus {
+  AVAILABLE
+  HIDDEN
+}
+
+// ─── Orders ───────────────────────────────────────────────────────────────────
+
+model Order {
+  id          String      @id @default(cuid())
+  tableNumber String
+  status      OrderStatus @default(PENDING)
+  total       Float
+  items       OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  quantity   Int
+  unitPrice  Float
+  notes      String?
+  createdAt  DateTime @default(now())
+}
+
+// ─── Waiter Calls ─────────────────────────────────────────────────────────────
+
+model WaiterCall {
+  id          String      @id @default(cuid())
+  tableNumber String
+  status      CallStatus  @default(PENDING)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+enum CallStatus {
+  PENDING
+  SERVED
+}
