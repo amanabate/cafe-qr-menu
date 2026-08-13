@@ -193,17 +193,25 @@ model WaiterCreditLog {
   createdAt DateTime @default(now())
 }
 
+enum PaymentType {
+  CASH
+  TRANSFER
+}
+
 model WaiterTokenTransaction {
-  id         String      @id @default(cuid())
-  waiterId   String
-  waiter     Waiter      @relation(fields: [waiterId], references: [id], onDelete: Cascade)
-  menuItemId String?
-  itemName   String
-  quantity   Int
-  unitPrice  Float
-  totalPrice Float
-  status     TokenStatus @default(ISSUED)
-  createdAt  DateTime    @default(now())
+  id                 String       @id @default(cuid())
+  waiterId           String
+  waiter             Waiter       @relation(fields: [waiterId], references: [id], onDelete: Cascade)
+  menuItemId         String?
+  itemName           String
+  quantity           Int
+  unitPrice          Float
+  totalPrice         Float
+  paymentType        PaymentType  @default(CASH)
+  transferScreenshot String?
+  cashNotes          String?
+  status             TokenStatus  @default(ISSUED)
+  createdAt          DateTime     @default(now())
 }
 
 enum TokenStatus {

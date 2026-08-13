@@ -14,6 +14,7 @@ import { GalleryModal } from '@/components/GalleryModal';
 import { LocationModal } from '@/components/LocationModal';
 import { LoginModal } from '@/components/LoginModal';
 import { AdminPanel } from '@/components/AdminPanel';
+import { CashierDashboard } from '@/components/CashierDashboard';
 import { MENU_ITEMS, MenuItem } from '@/data/menu';
 import { playWaiterAlarmSound } from '@/lib/audio';
 import { menuItemsApi, waiterCallsApi } from '@/lib/api';
@@ -30,6 +31,7 @@ export default function HomePage() {
   const [activeSection, setActiveSection] = useState('home');
   const [menuItems, setMenuItems] = useState<MenuItem[]>(MENU_ITEMS);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isCashierOpen, setIsCashierOpen] = useState(false);
 
   // Live Waiter Call State
   const [waiterRequests, setWaiterRequests] = useState<WaiterRequest[]>([
@@ -197,6 +199,18 @@ export default function HomePage() {
 
   const totalCartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
 
+  if (isCashierOpen) {
+    return (
+      <CashierDashboard
+        onExit={() => setIsCashierOpen(false)}
+        onOpenAdmin={() => {
+          setIsCashierOpen(false);
+          setIsAdminOpen(true);
+        }}
+      />
+    );
+  }
+
   if (isAdminOpen) {
     return (
       <AdminPanel
@@ -237,6 +251,7 @@ export default function HomePage() {
         onOpenLocation={() => setIsLocationModalOpen(true)}
         onOpenLogin={() => setIsLoginModalOpen(true)}
         onOpenAdmin={() => setIsAdminOpen(true)}
+        onOpenCashier={() => setIsCashierOpen(true)}
         onOpenQr={() => setIsQrModalOpen(true)}
         activeSection={activeSection}
         setActiveSection={setActiveSection}
@@ -312,6 +327,7 @@ export default function HomePage() {
         isOpen={isLoginModalOpen}
         onClose={() => setIsLoginModalOpen(false)}
         onOpenAdmin={() => setIsAdminOpen(true)}
+        onOpenCashier={() => setIsCashierOpen(true)}
       />
     </div>
   );

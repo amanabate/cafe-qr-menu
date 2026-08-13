@@ -50,6 +50,7 @@ import {
 import { TableQrCard } from './TableQrCard';
 import { TableQrCardGeneratorModal } from './TableQrCardGeneratorModal';
 import { DeleteConfirmationModal } from './DeleteConfirmationModal';
+import { LogoutConfirmationModal } from './LogoutConfirmationModal';
 import { DailyAuditTable } from './DailyAuditTable';
 import { QRCodeSVG } from 'qrcode.react';
 import { MenuItem } from '@/data/menu';
@@ -60,7 +61,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { WaiterRequest } from '@/app/page';
 import { playWaiterAlarmSound } from '@/lib/audio';
-import { categoriesApi, tablesApi, settingsApi, menuItemsApi, waitersApi, cashierApi, ApiWaiter, ApiDailyAuditItem, ApiCashierAnalytics } from '@/lib/api';
+import { categoriesApi, tablesApi, settingsApi, menuItemsApi, waitersApi, cashierApi, authApi, ApiWaiter, ApiDailyAuditItem, ApiCashierAnalytics } from '@/lib/api';
 
 export interface CategoryItem {
   id: string;
@@ -113,6 +114,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   }>({
     isOpen: false,
   });
+
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   // Waiter & Cashier Workflow States
   const [waitersList, setWaitersList] = useState<ApiWaiter[]>([
@@ -1189,7 +1192,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       </header>
 
       {/* LEFT SIDEBAR - Desktop / Tablet (md and up) */}
-      <aside className="hidden md:flex w-64 bg-[#18120F] border-r border-[#261D18] flex-col justify-between shrink-0 p-5 min-h-screen sticky top-0 h-screen">
+      <aside className="hidden md:flex w-64 bg-[#18120F] border-r border-[#261D18] flex-col justify-between shrink-0 p-5 sticky top-0 h-screen max-h-screen overflow-y-auto">
         <div className="space-y-8">
           
           {/* Brand Header */}
@@ -1277,11 +1280,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </button>
 
           <button
-            onClick={onExitAdmin}
-            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-400 hover:text-amber-400 transition-colors"
+            onClick={() => setIsLogoutModalOpen(true)}
+            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold text-red-400 hover:bg-red-950/30 border border-red-500/20 transition-colors cursor-pointer"
           >
-            <LogOut className="w-4 h-4" />
-            <span>{t('admin.header.exitAdmin')}</span>
+            <LogOut className="w-4 h-4 text-red-400" />
+            <span>Logout</span>
           </button>
         </div>
       </aside>
@@ -4217,6 +4220,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           if (deleteConfirmState.onConfirm) {
             deleteConfirmState.onConfirm();
           }
+        }}
+      />
+
+      {/* LOGOUT CONFIRMATION POPUP */}
+      <LogoutConfirmationModal
+        isOpen={isLogoutModalOpen}
+        onClose={() => setIsLogoutModalOpen(false)}
+        onConfirm={() => {
+          setIsLogoutModalOpen(false);
+          authApi.logout().catch(() => {});
+          if (onExitAdmin) onExitAdmin();
         }}
       />
     </div>

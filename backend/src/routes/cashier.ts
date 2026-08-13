@@ -8,6 +8,9 @@ const IssueTokenSchema = z.object({
   waiterId: z.string().min(1),
   menuItemId: z.string().min(1),
   quantity: z.number().int().positive().default(1),
+  paymentType: z.enum(['CASH', 'TRANSFER']).optional().default('CASH'),
+  transferScreenshot: z.string().optional(),
+  cashNotes: z.string().optional(),
 });
 
 const RecordPaymentSchema = z.object({
@@ -50,7 +53,7 @@ function getDateRange(period: 'today' | 'week' | 'month' | 'year' = 'today') {
 // POST /api/cashier/issue-token — Record item sold & issue physical bottle lid/token
 router.post('/issue-token', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { waiterId, menuItemId, quantity } = IssueTokenSchema.parse(req.body);
+    const { waiterId, menuItemId, quantity, paymentType, transferScreenshot, cashNotes } = IssueTokenSchema.parse(req.body);
 
     const waiter = await prisma.waiter.findUnique({ where: { id: waiterId } });
     if (!waiter) {
@@ -90,6 +93,9 @@ router.post('/issue-token', async (req: Request, res: Response, next: NextFuncti
           quantity,
           unitPrice: menuItem.price,
           totalPrice,
+          paymentType: paymentType || 'CASH',
+          transferScreenshot,
+          cashNotes,
           status: 'ISSUED',
         },
       }),

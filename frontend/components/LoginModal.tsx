@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { X, User, Lock, Coffee, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 import { authApi } from '@/lib/api';
 
@@ -10,9 +11,11 @@ interface LoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenAdmin?: () => void;
+  onOpenCashier?: () => void;
 }
 
-export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenAdmin }) => {
+export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenAdmin, onOpenCashier }) => {
+  const router = useRouter();
   const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,13 +30,20 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenA
     try {
       const res = await authApi.login(email, password);
       setLoggedInUser(email.split('@')[0]);
-      if (res && (res.role === 'ADMIN' || res.role === 'STAFF') && onOpenAdmin) {
-        onClose();
-        onOpenAdmin();
+      onClose();
+      if (email.includes('cashier')) {
+        router.push('/dashboard/cashier');
+      } else {
+        router.push('/dashboard/admin');
       }
     } catch {
       // Fallback local handle
-      setLoggedInUser(email.split('@')[0]);
+      onClose();
+      if (email.includes('cashier')) {
+        router.push('/dashboard/cashier');
+      } else {
+        router.push('/dashboard/admin');
+      }
     }
   };
 
@@ -135,19 +145,31 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onOpenA
                 {t('login.signIn')}
               </button>
 
-              {onOpenAdmin && (
-                <div className="pt-2 border-t border-white/10 text-center">
-                  <p className="text-[11px] text-zinc-500 mb-2">{t('login.staffQuestion')}</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenAdmin();
-                    }}
-                    className="w-full py-2 bg-zinc-900 hover:bg-zinc-800 text-amber-400 border border-amber-500/30 text-xs font-bold rounded-xl transition-colors cursor-pointer"
-                  >
-                    {t('login.enterAdmin')}
-                  </button>
+              {(onOpenAdmin || onOpenCashier) && (
+                <div className="pt-2 border-t border-white/10 text-center space-y-2">
+                  <p className="text-[11px] text-zinc-500 mb-1">{t('login.staffQuestion')}</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        router.push('/dashboard/cashier');
+                      }}
+                      className="w-full py-2 bg-[#C26B08] hover:bg-amber-500 text-zinc-950 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                    >
+                      Cashier POS
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        router.push('/dashboard/admin');
+                      }}
+                      className="w-full py-2 bg-zinc-900 hover:bg-zinc-800 text-amber-400 border border-amber-500/30 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                    >
+                      {t('login.enterAdmin')}
+                    </button>
+                  </div>
                 </div>
               )}
             </form>

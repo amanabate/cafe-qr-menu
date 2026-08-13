@@ -15,6 +15,7 @@ interface NavbarProps {
   onOpenLocation: () => void;
   onOpenLogin: () => void;
   onOpenAdmin: () => void;
+  onOpenCashier?: () => void;
   onOpenQr: () => void;
   activeSection: string;
   setActiveSection: (section: string) => void;
@@ -32,6 +33,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenLocation,
   onOpenLogin,
   onOpenAdmin,
+  onOpenCashier,
   onOpenQr,
   activeSection,
   setActiveSection,
@@ -164,20 +166,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Login Link */}
           <button
             onClick={onOpenLogin}
-            className={`text-xs font-semibold tracking-wider uppercase px-3 py-2 rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
+            className={`text-xs font-semibold tracking-wider uppercase px-3.5 py-2 rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
               theme === 'dark' ? 'text-zinc-200 hover:text-white hover:bg-white/5' : 'text-zinc-800 hover:text-black hover:bg-black/5'
             }`}
           >
-            <User className="w-4 h-4 text-amber-500" />
             {t('nav.login')}
-          </button>
-
-          {/* Admin Link */}
-          <button
-            onClick={onOpenAdmin}
-            className="text-xs font-bold tracking-wider uppercase px-3 py-2 rounded-md transition-colors border border-amber-500/40 text-amber-400 hover:bg-amber-500 hover:text-zinc-950 flex items-center gap-1.5 cursor-pointer"
-          >
-            {t('nav.adminPanel')}
           </button>
 
           {/* ORDER NOW Button */}

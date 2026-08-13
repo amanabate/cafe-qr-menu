@@ -271,6 +271,9 @@ export interface ApiWaiterTokenTransaction {
   quantity: number;
   unitPrice: number;
   totalPrice: number;
+  paymentType?: 'CASH' | 'TRANSFER';
+  transferScreenshot?: string | null;
+  cashNotes?: string | null;
   status: 'ISSUED' | 'SETTLED';
   createdAt: string;
 }
@@ -357,7 +360,14 @@ export const waitersApi = {
 };
 
 export const cashierApi = {
-  issueToken: (waiterId: string, menuItemId: string, quantity = 1) =>
+  issueToken: (
+    waiterId: string,
+    menuItemId: string,
+    quantity = 1,
+    paymentType: 'CASH' | 'TRANSFER' = 'CASH',
+    transferScreenshot?: string,
+    cashNotes?: string
+  ) =>
     request<{
       success: boolean;
       transaction: ApiWaiterTokenTransaction;
@@ -365,7 +375,7 @@ export const cashierApi = {
       tokenIssued: { itemName: string; quantity: number; totalPrice: number; remainingCredit: number };
     }>('/cashier/issue-token', {
       method: 'POST',
-      body: JSON.stringify({ waiterId, menuItemId, quantity }),
+      body: JSON.stringify({ waiterId, menuItemId, quantity, paymentType, transferScreenshot, cashNotes }),
     }),
 
   recordPayment: (waiterId: string, cashAmount: number, transferAmount: number, notes?: string) =>
