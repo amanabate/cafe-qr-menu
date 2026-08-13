@@ -4,13 +4,11 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { AdminPanel } from '@/components/AdminPanel';
 import { MENU_ITEMS, MenuItem } from '@/data/menu';
-import { menuItemsApi, waiterCallsApi } from '@/lib/api';
-import { WaiterRequest } from '@/app/page';
+import { menuItemsApi } from '@/lib/api';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
   const [menuItems, setMenuItems] = useState<MenuItem[]>(MENU_ITEMS);
-  const [waiterRequests, setWaiterRequests] = useState<WaiterRequest[]>([]);
 
   useEffect(() => {
     async function loadData() {
@@ -39,39 +37,16 @@ export default function AdminDashboardPage() {
           setMenuItems(mapped);
         }
       } catch {}
-
-      try {
-        const apiCalls = await waiterCallsApi.list();
-        if (apiCalls) {
-          setWaiterRequests(
-            apiCalls.map((c) => ({
-              id: c.id,
-              tableNumber: c.tableNumber,
-              requestedAt: new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              status: c.status,
-            }))
-          );
-        }
-      } catch {}
     }
 
     loadData();
   }, []);
-
-  const handleMarkServed = (id: string) => {
-    setWaiterRequests((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: 'SERVED' } : r))
-    );
-    waiterCallsApi.markServed(id).catch(() => {});
-  };
 
   return (
     <AdminPanel
       menuItems={menuItems}
       onUpdateMenuItems={(updated) => setMenuItems(updated)}
       onExitAdmin={() => router.push('/')}
-      waiterRequests={waiterRequests}
-      onMarkServed={handleMarkServed}
     />
   );
 }

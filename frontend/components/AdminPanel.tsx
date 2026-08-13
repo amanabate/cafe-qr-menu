@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import {
   LayoutGrid,
@@ -34,24 +34,15 @@ import {
   ArrowUp,
   ArrowDown,
   Tag,
-  Bell,
   Upload,
-  Volume2,
-  VolumeX,
   Sparkles,
   Coins,
   UserCheck,
-  Receipt,
-  Wallet,
-  CreditCard,
-  CheckCircle,
-  AlertTriangle
 } from 'lucide-react';
 import { TableQrCard } from './TableQrCard';
 import { TableQrCardGeneratorModal } from './TableQrCardGeneratorModal';
 import { DeleteConfirmationModal } from './DeleteConfirmationModal';
 import { LogoutConfirmationModal } from './LogoutConfirmationModal';
-import { DailyAuditTable } from './DailyAuditTable';
 import { QRCodeSVG } from 'qrcode.react';
 import { MenuItem } from '@/data/menu';
 import { ADMIN_NAV_ITEMS, NavTab } from '@/config/navigation';
@@ -59,8 +50,6 @@ import { MobileNav } from '@/components/MobileNav';
 import { DateRangeSelector } from '@/components/DateRangeSelector';
 import { useLanguage } from '@/context/LanguageContext';
 import { LanguageSelector } from '@/components/LanguageSelector';
-import { WaiterRequest } from '@/app/page';
-import { playWaiterAlarmSound } from '@/lib/audio';
 import { categoriesApi, tablesApi, settingsApi, menuItemsApi, waitersApi, cashierApi, authApi, ApiWaiter, ApiDailyAuditItem, ApiCashierAnalytics } from '@/lib/api';
 
 export interface CategoryItem {
@@ -82,23 +71,19 @@ interface AdminPanelProps {
   menuItems: MenuItem[];
   onUpdateMenuItems: (items: MenuItem[]) => void;
   onExitAdmin: () => void;
-  waiterRequests?: WaiterRequest[];
-  onMarkServed?: (id: string) => void;
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   menuItems,
   onUpdateMenuItems,
   onExitAdmin,
-  waiterRequests = [],
-  onMarkServed,
 }) => {
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [timeFilter, setTimeFilter] = useState<'Today' | 'Week' | 'Month' | 'Year'>('Month');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('All Categories');
-  const [waiterFilter, setWaiterFilter] = useState<'ALL' | 'PENDING' | 'SERVED'>('PENDING');
+
 
   // QR Studio Modal State
   const [isQrStudioModalOpen, setIsQrStudioModalOpen] = useState(false);
@@ -317,21 +302,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  // Waiter Alarm Sound State & Auto-play effect
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const prevPendingCountRef = useRef<number>(
-    waiterRequests.filter((r) => r.status === 'PENDING').length
-  );
 
-  useEffect(() => {
-    const pendingCount = waiterRequests.filter((r) => r.status === 'PENDING').length;
-    if (pendingCount > prevPendingCountRef.current) {
-      if (soundEnabled) {
-        playWaiterAlarmSound();
-      }
-    }
-    prevPendingCountRef.current = pendingCount;
-  }, [waiterRequests, soundEnabled]);
 
   useEffect(() => {
     async function loadAdminBackendData() {
@@ -1216,8 +1187,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               const Icon = nav.icon;
               const isActive = activeTab === nav.id;
               const navLabel = t(`admin.tabs.${nav.id}` as any) || nav.label;
-              const isWaiterCalls = nav.id === 'waiter-calls';
-              const pendingCallsCount = waiterRequests.filter((r) => r.status === 'PENDING').length;
 
               return (
                 <div key={nav.id} className="space-y-1">
@@ -1233,18 +1202,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <Icon className="w-4 h-4" />
                       <span>{navLabel}</span>
                     </div>
-
-                    {isWaiterCalls && pendingCallsCount > 0 && (
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase transition-all ${
-                          isActive
-                            ? 'bg-zinc-950 text-amber-400'
-                            : 'bg-red-500 text-white animate-pulse shadow-md'
-                        }`}
-                      >
-                        {pendingCallsCount}
-                      </span>
-                    )}
                   </button>
                 </div>
               );
@@ -1483,41 +1440,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                {/* Alarm Sound Control Toggle */}
-                <button
-                  type="button"
-                  onClick={() => setSoundEnabled((prev) => !prev)}
-                  className={`px-3 py-2 rounded-xl text-xs font-extrabold border transition-all flex items-center gap-1.5 cursor-pointer ${
-                    soundEnabled
-                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-400 hover:bg-amber-500/25'
-                      : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300'
-                  }`}
-                  title={t('admin.waiterCalls.toggleAlarmTitle')}
-                >
-                  {soundEnabled ? (
-                    <>
-                      <Volume2 className="w-4 h-4 text-amber-400 animate-pulse" />
-                      <span>{t('admin.waiterCalls.alarmOn')}</span>
-                    </>
-                  ) : (
-                    <>
-                      <VolumeX className="w-4 h-4" />
-                      <span>{t('admin.waiterCalls.alarmOff')}</span>
-                    </>
-                  )}
-                </button>
-
-                {/* Test Alarm Sound Button */}
-                <button
-                  type="button"
-                  onClick={() => playWaiterAlarmSound()}
-                  className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-amber-300 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-                  title={t('admin.waiterCalls.testAlarmTitle')}
-                >
-                  <Bell className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{t('admin.waiterCalls.testAlarm')}</span>
-                </button>
-
                 <button
                   onClick={onExitAdmin}
                   className="px-3.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -1535,66 +1457,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </button>
               </div>
             </div>
-
-            {/* Active Waiter Calls Summary Indicator (Clicking redirects to WAITER CALLS tab) */}
-            {(() => {
-              const pendingCount = waiterRequests.filter((r) => r.status === 'PENDING').length;
-              return pendingCount > 0 ? (
-                <div
-                  onClick={() => setActiveTab('waiter-calls')}
-                  className="bg-gradient-to-r from-red-500/25 via-amber-500/20 to-[#1C1512] border-2 border-amber-500/80 hover:border-amber-400 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xl relative overflow-hidden cursor-pointer group transition-all animate-pulse"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-amber-500 text-zinc-950 font-black flex items-center justify-center text-2xl shadow-xl ring-4 ring-amber-500/30 animate-bounce shrink-0">
-                      🔔
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <h3 className="font-display text-lg font-black text-amber-400 uppercase tracking-tight">
-                          {t('admin.waiterCalls.activeCalls')}
-                        </h3>
-                        <span className="text-xs bg-red-500 text-white px-3 py-0.5 rounded-full font-black animate-pulse shadow-md">
-                          {pendingCount} {pendingCount === 1 ? 'CALL PENDING' : 'CALLS PENDING'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-amber-200/90 font-bold mt-1">
-                        {pendingCount === 1
-                          ? '1 table is requesting waiter assistance — click to view & respond in Waiter Calls'
-                          : `${pendingCount} tables are requesting waiter assistance — click to view & respond in Waiter Calls`}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-xs font-black text-zinc-950 uppercase tracking-wider bg-amber-500 group-hover:bg-amber-400 px-4 py-2.5 rounded-xl shadow-lg transition-all shrink-0 group-hover:scale-105">
-                    <span>Manage Waiter Calls</span>
-                    <ArrowLeft className="w-4 h-4 rotate-180 stroke-[3]" />
-                  </div>
-                </div>
-              ) : (
-                <div
-                  onClick={() => setActiveTab('waiter-calls')}
-                  className="bg-[#18120F] border border-zinc-800/80 hover:border-amber-500/40 rounded-2xl p-4 flex items-center justify-between shadow-md cursor-pointer transition-all group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center text-lg">
-                      🔔
-                    </div>
-                    <div>
-                      <h4 className="font-display text-sm font-bold text-white group-hover:text-amber-400 transition-colors">
-                        Call Waiter Status
-                      </h4>
-                      <p className="text-[11px] text-zinc-400 font-medium">
-                        0 Pending • All tables attended to
-                      </p>
-                    </div>
-                  </div>
-                  <div className="text-xs font-bold text-amber-500 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                    <span>Manage Calls</span>
-                    <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
-                  </div>
-                </div>
-              );
-            })()}
 
             {/* Summary Cards Grid: 4 Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
@@ -1850,32 +1712,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     </button>
 
                     <button
-                      onClick={() => setActiveTab('waiter-calls')}
-                      className="w-full p-3.5 rounded-xl bg-[#221A16] hover:bg-[#2A201B] border border-white/5 hover:border-amber-500/30 text-left transition-all flex items-center justify-between group cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:scale-105 transition-transform relative">
-                          <Bell className="w-4 h-4" />
-                          {waiterRequests.filter((r) => r.status === 'PENDING').length > 0 && (
-                            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
-                          )}
-                        </div>
-                        <div>
-                          <p className="text-xs font-bold text-white group-hover:text-amber-400 transition-colors flex items-center gap-2">
-                            <span>{t('admin.tabs.waiter-calls')}</span>
-                            {waiterRequests.filter((r) => r.status === 'PENDING').length > 0 && (
-                              <span className="text-[10px] bg-red-500 text-white px-1.5 py-0.2 rounded-full font-black animate-pulse">
-                                {waiterRequests.filter((r) => r.status === 'PENDING').length}
-                              </span>
-                            )}
-                          </p>
-                          <p className="text-[11px] text-zinc-400 font-medium">Respond to table calls & alarms</p>
-                        </div>
-                      </div>
-                      <span className="text-zinc-500 group-hover:text-amber-400 transition-colors text-xs font-bold">→</span>
-                    </button>
-
-                    <button
                       onClick={() => setActiveTab('analytics')}
                       className="w-full p-3.5 rounded-xl bg-[#221A16] hover:bg-[#2A201B] border border-white/5 hover:border-amber-500/30 text-left transition-all flex items-center justify-between group cursor-pointer"
                     >
@@ -1914,173 +1750,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         )}
 
-        {/* VIEW: CASHIER POS & TOKENS STATION */}
-        {activeTab === 'cashier' && (
-          <div className="space-y-8">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
-              <div>
-                <h1 className="font-display text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl shadow-lg">
-                    🪙
-                  </div>
-                  <span>{t('admin.cashier.title' as any) || 'Cashier POS & Bottle Lid Token Station'}</span>
-                </h1>
-                <p className="text-xs text-zinc-400 font-medium mt-1">
-                  {t('admin.cashier.subtitle' as any) || 'Assign starting credit, record item sales, issue physical bottle lid tokens, and settle daily audit balances.'}
-                </p>
-              </div>
-            </div>
+        {/* VIEW: CASHIER POS — moved to Cashier Dashboard */}
 
-            {/* Notification Toast */}
-            {posNotification && (
-              <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold text-xs flex items-center gap-3 animate-in fade-in shadow-xl">
-                <span className="text-lg">🪙</span>
-                <span className="flex-1">{posNotification}</span>
-                <button onClick={() => setPosNotification(null)} className="text-zinc-400 hover:text-white">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
-            {/* Active Waiters Credit Bar */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-lg font-bold text-white flex items-center gap-2">
-                  <UserCheck className="w-5 h-5 text-amber-500" />
-                  <span>Select Active Waiter to Issue Tokens</span>
-                </h3>
-                <span className="text-xs text-zinc-400 font-medium">Click waiter to select</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {waitersList.filter(w => w.status === 'ACTIVE').map((w) => {
-                  const isSelected = selectedCashierWaiterId === w.id;
-                  return (
-                    <div
-                      key={w.id}
-                      onClick={() => setSelectedCashierWaiterId(w.id)}
-                      className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative overflow-hidden shadow-xl ${
-                        isSelected
-                          ? 'bg-[#221A16] border-amber-500 shadow-amber-500/10 scale-[1.02]'
-                          : 'bg-[#18120F] border-white/5 hover:border-white/20'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                          <span className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 font-mono text-xs font-black flex items-center justify-center">
-                            {w.code}
-                          </span>
-                          <div>
-                            <h4 className="font-bold text-white text-sm">{w.name}</h4>
-                            <p className="text-[10px] text-zinc-400">{w.phone || 'No phone'}</p>
-                          </div>
-                        </div>
-
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenSetCredit(w);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 text-[11px] font-bold transition-all"
-                        >
-                          Set Credit
-                        </button>
-                      </div>
-
-                      <div className="mt-3 pt-3 border-t border-white/5 grid grid-cols-2 gap-2 text-xs">
-                        <div>
-                          <p className="text-[10px] text-zinc-400 uppercase font-bold">Daily Starting</p>
-                          <p className="font-mono font-bold text-zinc-200">{w.dailyCredit.toLocaleString()} ETB</p>
-                        </div>
-                        <div>
-                          <p className="text-[10px] text-zinc-400 uppercase font-bold">Available Credit</p>
-                          <p className="font-mono font-extrabold text-amber-400">{w.currentCredit.toLocaleString()} ETB</p>
-                        </div>
-                      </div>
-
-                      {isSelected && (
-                        <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* POS Menu Item Selector for Token Issuance */}
-            <div className="space-y-4 pt-2">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h3 className="font-display text-xl font-bold text-white flex items-center gap-2">
-                    <Receipt className="w-5 h-5 text-amber-500" />
-                    <span>Bottle Lid Token POS</span>
-                  </h3>
-                  <p className="text-xs text-zinc-400">Click any item to record sale, issue bottle lid token, and deduct price from waiter credit.</p>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-3 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search items..."
-                      className="pl-9 pr-4 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs focus:border-amber-500"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Items Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {menuItems
-                  .filter((item) => !searchQuery || item.name.toLowerCase().includes(searchQuery.toLowerCase()))
-                  .map((item) => (
-                    <div
-                      key={item.id}
-                      className="bg-[#18120F] border border-white/5 rounded-2xl p-4 space-y-3 hover:border-amber-500/40 transition-all flex flex-col justify-between shadow-xl group"
-                    >
-                      <div className="space-y-2">
-                        <div className="relative h-28 w-full rounded-xl overflow-hidden bg-black/40 border border-white/5">
-                          <Image src={item.image} alt={item.name} fill className="object-cover group-hover:scale-105 transition-transform" />
-                          <div className="absolute top-2 right-2 bg-black/80 backdrop-blur-md px-2 py-0.5 rounded-lg text-amber-400 font-mono text-xs font-extrabold border border-amber-500/30">
-                            {item.price} ETB
-                          </div>
-                        </div>
-
-                        <h4 className="font-extrabold text-white text-sm truncate">{item.name}</h4>
-                        <p className="text-[11px] text-zinc-400 line-clamp-2">{item.description}</p>
-                      </div>
-
-                      <button
-                        onClick={() => handleIssueToken(item, 1)}
-                        className="w-full py-2.5 bg-[#C26B08] hover:bg-amber-500 text-zinc-950 font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-md active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer mt-2"
-                      >
-                        <span>🪙 Issue Token ({item.price} ETB)</span>
-                      </button>
-                    </div>
-                  ))}
-              </div>
-            </div>
-
-            {/* Live Daily Audit Board Section */}
-            <div className="space-y-4 pt-6 border-t border-white/10">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-display text-2xl font-black text-white tracking-tight flex items-center gap-2">
-                    <Coins className="w-6 h-6 text-amber-500" />
-                    <span>Live Daily Audit Board</span>
-                  </h3>
-                  <p className="text-xs text-zinc-400">Track starting credit, items issued, total value, remaining credit, payments, and settlements.</p>
-                </div>
-              </div>
-
-              <DailyAuditTable auditData={dailyAuditList} onSettleDay={handleOpenSettleDay} />
-            </div>
-          </div>
-        )}
+        {/* VIEW: WAITERS MANAGEMENT */}
 
         {/* VIEW: WAITERS MANAGEMENT */}
         {activeTab === 'waiters' && (
@@ -2182,249 +1854,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         )}
 
-        {/* VIEW: WAITER CALLS MANAGEMENT */}
-        {activeTab === 'waiter-calls' && (
-          <div className="space-y-6 sm:space-y-8">
-            {/* Header Title & Alarm Controls */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-6">
-              <div>
-                <h1 className="font-display text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-500 flex items-center justify-center text-xl shadow-lg">
-                    🔔
-                  </div>
-                  <span>{t('admin.tabs.waiter-calls')}</span>
-                </h1>
-                <p className="text-xs text-zinc-400 font-medium mt-1">
-                  {t('admin.waiterCalls.subtitle')}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2.5 flex-wrap">
-                {/* Alarm Sound Control Toggle */}
-                <button
-                  type="button"
-                  onClick={() => setSoundEnabled((prev) => !prev)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border transition-all flex items-center gap-1.5 cursor-pointer ${
-                    soundEnabled
-                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-400 hover:bg-amber-500/25'
-                      : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300'
-                  }`}
-                  title={t('admin.waiterCalls.toggleAlarmTitle')}
-                >
-                  {soundEnabled ? (
-                    <>
-                      <Volume2 className="w-4 h-4 text-amber-400 animate-pulse" />
-                      <span>{t('admin.waiterCalls.alarmOn')}</span>
-                    </>
-                  ) : (
-                    <>
-                      <VolumeX className="w-4 h-4" />
-                      <span>{t('admin.waiterCalls.alarmOff')}</span>
-                    </>
-                  )}
-                </button>
-
-                {/* Test Alarm Sound Button */}
-                <button
-                  type="button"
-                  onClick={() => playWaiterAlarmSound()}
-                  className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-amber-300 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-sm"
-                  title={t('admin.waiterCalls.testAlarmTitle')}
-                >
-                  <Bell className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{t('admin.waiterCalls.testAlarm')}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Filter Bar */}
-            {(() => {
-              const pendingCount = waiterRequests.filter((r) => r.status === 'PENDING').length;
-              const servedCount = waiterRequests.filter((r) => r.status === 'SERVED').length;
-              const displayedRequests = waiterRequests.filter((r) => {
-                if (waiterFilter === 'PENDING') return r.status === 'PENDING';
-                if (waiterFilter === 'SERVED') return r.status === 'SERVED';
-                return true;
-              });
-
-              return (
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between flex-wrap gap-4 bg-[#18120F] border border-amber-500/20 p-3 rounded-2xl shadow-xl">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => setWaiterFilter('PENDING')}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                          waiterFilter === 'PENDING'
-                            ? 'bg-[#D97706] text-zinc-950 shadow-md font-extrabold'
-                            : 'text-zinc-400 hover:text-white hover:bg-white/5'
-                        }`}
-                      >
-                        <span>Pending Calls</span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                            waiterFilter === 'PENDING'
-                              ? 'bg-zinc-950 text-amber-400'
-                              : 'bg-red-500/20 text-red-400 border border-red-500/30'
-                          }`}
-                        >
-                          {pendingCount}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setWaiterFilter('SERVED')}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                          waiterFilter === 'SERVED'
-                            ? 'bg-[#D97706] text-zinc-950 shadow-md font-extrabold'
-                            : 'text-zinc-400 hover:text-white hover:bg-white/5'
-                        }`}
-                      >
-                        <span>Served History</span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                            waiterFilter === 'SERVED'
-                              ? 'bg-zinc-950 text-emerald-400'
-                              : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                          }`}
-                        >
-                          {servedCount}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setWaiterFilter('ALL')}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                          waiterFilter === 'ALL'
-                            ? 'bg-[#D97706] text-zinc-950 shadow-md font-extrabold'
-                            : 'text-zinc-400 hover:text-white hover:bg-white/5'
-                        }`}
-                      >
-                        <span>All Calls</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-zinc-800 text-zinc-300">
-                          {waiterRequests.length}
-                        </span>
-                      </button>
-                    </div>
-
-                    {pendingCount > 0 && (
-                      <div className="flex items-center gap-2 text-xs font-extrabold text-amber-400 bg-amber-500/15 border border-amber-500/30 px-3.5 py-1.5 rounded-xl animate-pulse">
-                        <span>🚨 {pendingCount} Table Call{pendingCount > 1 ? 's' : ''} Awaiting Response</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Requests Grid */}
-                  {displayedRequests.length === 0 ? (
-                    <div className="bg-[#18120F] border border-zinc-800 rounded-3xl p-12 text-center space-y-3 shadow-xl">
-                      <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mx-auto text-3xl shadow-inner">
-                        🔔
-                      </div>
-                      <h3 className="font-display text-xl font-bold text-white">No Waiter Calls Found</h3>
-                      <p className="text-xs text-zinc-400 max-w-md mx-auto">
-                        {waiterFilter === 'PENDING'
-                          ? '✨ All customer table calls have been served and attended to!'
-                          : 'No waiter call logs match your current filter.'}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                      {displayedRequests.map((req) => {
-                        const isPending = req.status === 'PENDING';
-                        const cleanTableNum = req.tableNumber.replace(/table\s*/i, '').trim();
-                        const displayTable = cleanTableNum
-                          ? `${t('admin.dashboard.table')} ${cleanTableNum}`
-                          : req.tableNumber;
-                        const displayTime =
-                          req.requestedAt === 'Just now'
-                            ? t('admin.waiterCalls.justNow')
-                            : req.requestedAt;
-
-                        return (
-                          <div
-                            key={req.id}
-                            className={`rounded-2xl p-5 space-y-4 shadow-xl transition-all border-2 flex flex-col justify-between ${
-                              isPending
-                                ? 'bg-[#18120F] border-amber-500/80 hover:border-amber-400 shadow-amber-500/10 animate-pulse'
-                                : 'bg-[#140E0C] border-zinc-800/80 opacity-80'
-                            }`}
-                          >
-                            <div className="space-y-3">
-                              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                                <span className="font-display text-xl font-black text-white flex items-center gap-2">
-                                  <span>{isPending ? '🔔' : '✅'}</span>
-                                  <span className={isPending ? 'text-amber-400 uppercase tracking-wider' : 'text-zinc-300'}>
-                                    {displayTable}
-                                  </span>
-                                </span>
-                                <span
-                                  className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${
-                                    isPending
-                                      ? 'text-amber-300 bg-amber-500/20 border border-amber-500/40'
-                                      : 'text-emerald-400 bg-emerald-500/15 border border-emerald-500/30'
-                                  }`}
-                                >
-                                  {displayTime}
-                                </span>
-                              </div>
-
-                              <div className="space-y-1.5">
-                                <div className="flex items-center justify-between text-xs font-semibold text-zinc-300">
-                                  <span>Service Status:</span>
-                                  {isPending ? (
-                                    <span className="text-amber-400 font-bold uppercase tracking-wide flex items-center gap-1.5">
-                                      <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-                                      Pending Waiter
-                                    </span>
-                                  ) : (
-                                    <span className="text-emerald-400 font-bold uppercase tracking-wide flex items-center gap-1">
-                                      <CheckCircle2 className="w-3.5 h-3.5" />
-                                      Served & Completed
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-xs text-zinc-300 font-medium">
-                                  {t('admin.waiterCalls.needAssistance')}
-                                </p>
-                              </div>
-                            </div>
-
-                            {isPending ? (
-                              <div className="flex items-center gap-2 pt-2">
-                                <button
-                                  type="button"
-                                  onClick={() => onMarkServed && onMarkServed(req.id)}
-                                  className="flex-1 py-3 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs tracking-wider uppercase rounded-xl transition-all shadow-lg active:scale-95 cursor-pointer flex items-center justify-center gap-2"
-                                >
-                                  <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
-                                  <span>{t('admin.waiterCalls.markAsServed')}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => playWaiterAlarmSound()}
-                                  className="p-3 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-400 rounded-xl transition-all cursor-pointer"
-                                  title={t('admin.waiterCalls.replayAlarm')}
-                                >
-                                  <Volume2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="text-center py-2.5 bg-zinc-900/50 rounded-xl border border-zinc-800/50 text-xs font-bold text-zinc-500">
-                                Served & Resolved
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
-        )}
+        {/* VIEW: WAITER CALLS — moved to Cashier Dashboard */}
 
         {/* VIEW: ANALYTICS OVERVIEW */}
         {activeTab === 'analytics' && (
@@ -4206,7 +3636,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         items={ADMIN_NAV_ITEMS}
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        pendingWaiterCallsCount={waiterRequests.filter((r) => r.status === 'PENDING').length}
       />
 
       {/* PROFESSIONAL DELETE CONFIRMATION POPUP */}

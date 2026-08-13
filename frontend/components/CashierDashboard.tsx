@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import {
   LayoutGrid,
@@ -14,6 +14,7 @@ import {
   Plus,
   ArrowRight,
   CheckCircle,
+  CheckCircle2,
   AlertTriangle,
   Clock,
   LogOut,
@@ -27,15 +28,20 @@ import {
   Sparkles,
   Pencil,
   Trash2,
-  Lock
+  Lock,
+  Bell,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { LogoutConfirmationModal } from './LogoutConfirmationModal';
 import { MENU_ITEMS, MenuItem } from '@/data/menu';
+import { playWaiterAlarmSound } from '@/lib/audio';
 import {
   waitersApi,
   cashierApi,
+  waiterCallsApi,
   ApiWaiter,
   ApiWaiterTokenTransaction,
   ApiDailyAuditItem,
@@ -45,10 +51,19 @@ import {
 export type CashierTab =
   | 'overview'
   | 'waiters'
+  | 'waiter-calls'
+  | 'cashier'
   | 'record-sale'
   | 'transactions'
   | 'daily-audit'
   | 'sales-history';
+
+interface WaiterCall {
+  id: string;
+  tableNumber: string;
+  requestedAt: string;
+  status: 'PENDING' | 'SERVED';
+}
 
 interface CashierDashboardProps {
   onExit: () => void;
@@ -137,6 +152,12 @@ export const CashierDashboard: React.FC<CashierDashboardProps> = ({
   const [isWaiterHistoryOpen, setIsWaiterHistoryOpen] = useState(false);
   const [historyWaiter, setHistoryWaiter] = useState<ApiWaiter | null>(null);
 
+  // Waiter Calls State
+  const [waiterCalls, setWaiterCalls] = useState<WaiterCall[]>([]);
+  const [waiterCallFilter, setWaiterCallFilter] = useState<'ALL' | 'PENDING' | 'SERVED'>('PENDING');
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const prevPendingCountRef = useRef<number>(0);
+
   // Fetch backend data
   const loadCashierData = async () => {
     try {
@@ -154,11 +175,43 @@ export const CashierDashboard: React.FC<CashierDashboardProps> = ({
     } catch {
       // Backend fallback handled gracefully
     }
+
+    try {
+      const callsRes = await waiterCallsApi.list();
+      if (callsRes) {
+        setWaiterCalls(
+          callsRes.map((c) => ({
+            id: c.id,
+            tableNumber: c.tableNumber,
+            requestedAt: new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            status: c.status,
+          }))
+        );
+      }
+    } catch {
+      // Waiter calls fallback
+    }
   };
 
   useEffect(() => {
     loadCashierData();
   }, [timeFilter]);
+
+  // Alarm auto-play when pending waiter calls increase
+  useEffect(() => {
+    const pendingCount = waiterCalls.filter((c) => c.status === 'PENDING').length;
+    if (pendingCount > prevPendingCountRef.current && soundEnabled) {
+      playWaiterAlarmSound();
+    }
+    prevPendingCountRef.current = pendingCount;
+  }, [waiterCalls, soundEnabled]);
+
+  const handleMarkServed = (id: string) => {
+    setWaiterCalls((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, status: 'SERVED' } : c))
+    );
+    waiterCallsApi.markServed(id).catch(() => {});
+  };
 
   // Actions
   const handleOpenSetCredit = (w: ApiWaiter) => {
@@ -315,27 +368,40 @@ export const CashierDashboard: React.FC<CashierDashboardProps> = ({
           {/* Navigation Links */}
           <nav className="space-y-1.5">
             {[
-              { id: 'overview', label: 'Overview', icon: LayoutGrid },
-              { id: 'waiters', label: 'Waiters', icon: Users },
-              { id: 'record-sale', label: 'Record Sale (Tokens)', icon: Coins },
-              { id: 'transactions', label: 'Transactions', icon: Receipt },
-              { id: 'daily-audit', label: 'Daily Audit', icon: FileText },
-              { id: 'sales-history', label: 'Sales History', icon: TrendingUp },
+              { id: 'overview',      label: 'Overview',              icon: LayoutGrid },
+              { id: 'waiters',       label: 'Waiters',               icon: Users      },
+              { id: 'waiter-calls',  label: 'Waiter Calls',          icon: Bell       },
+              { id: 'cashier',       label: 'Cashier & POS',         icon: Coins      },
+              { id: 'record-sale',   label: 'Record Sale (Tokens)',  icon: Receipt    },
+              { id: 'transactions',  label: 'Transactions',           icon: FileText   },
+              { id: 'daily-audit',   label: 'Daily Audit',            icon: BarChart3  },
+              { id: 'sales-history', label: 'Sales History',          icon: TrendingUp },
             ].map((nav) => {
               const Icon = nav.icon;
               const isActive = activeTab === nav.id;
+              const isWaiterCalls = nav.id === 'waiter-calls';
+              const pendingCallsCount = waiterCalls.filter((c) => c.status === 'PENDING').length;
               return (
                 <button
                   key={nav.id}
                   onClick={() => setActiveTab(nav.id as CashierTab)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                     isActive
                       ? 'bg-[#D97706] text-zinc-950 shadow-lg shadow-amber-500/20 font-black'
                       : 'text-zinc-400 hover:text-white hover:bg-white/5'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
-                  <span>{nav.label}</span>
+                  <div className="flex items-center gap-3">
+                    <Icon className="w-4 h-4" />
+                    <span>{nav.label}</span>
+                  </div>
+                  {isWaiterCalls && pendingCallsCount > 0 && (
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                      isActive ? 'bg-zinc-950 text-amber-400' : 'bg-red-500 text-white animate-pulse shadow-md'
+                    }`}>
+                      {pendingCallsCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -372,26 +438,35 @@ export const CashierDashboard: React.FC<CashierDashboardProps> = ({
       {/* ─── MOBILE BOTTOM NAVIGATION BAR ─────────────────────────────────────── */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#18120F]/95 backdrop-blur-md border-t border-white/10 px-2 py-1.5 flex items-center justify-around shadow-2xl">
         {[
-          { id: 'overview', label: 'Overview', icon: LayoutGrid },
-          { id: 'waiters', label: 'Waiters', icon: Users },
-          { id: 'record-sale', label: 'Sale', icon: Coins },
-          { id: 'transactions', label: 'Trans.', icon: Receipt },
-          { id: 'daily-audit', label: 'Audit', icon: FileText },
-          { id: 'sales-history', label: 'History', icon: TrendingUp },
+          { id: 'overview',      label: 'Overview', icon: LayoutGrid },
+          { id: 'waiters',       label: 'Waiters',  icon: Users      },
+          { id: 'waiter-calls',  label: 'Calls',    icon: Bell       },
+          { id: 'cashier',       label: 'POS',      icon: Coins      },
+          { id: 'record-sale',   label: 'Sale',     icon: Receipt    },
+          { id: 'transactions',  label: 'Trans.',   icon: FileText   },
+          { id: 'daily-audit',   label: 'Audit',    icon: BarChart3  },
+          { id: 'sales-history', label: 'History',  icon: TrendingUp },
         ].map((nav) => {
           const Icon = nav.icon;
           const isActive = activeTab === nav.id;
+          const isWaiterCalls = nav.id === 'waiter-calls';
+          const pendingCallsCount = waiterCalls.filter((c) => c.status === 'PENDING').length;
           return (
             <button
               key={nav.id}
               onClick={() => setActiveTab(nav.id as CashierTab)}
-              className={`flex flex-col items-center gap-1 px-2 py-1.5 rounded-xl transition-all cursor-pointer ${
+              className={`flex flex-col items-center gap-1 px-2 py-1.5 rounded-xl transition-all cursor-pointer relative ${
                 isActive
                   ? 'bg-amber-500/20 text-amber-400 font-extrabold scale-105'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              <div className="relative">
+                <Icon className="w-4 h-4" />
+                {isWaiterCalls && pendingCallsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
+                )}
+              </div>
               <span className="text-[10px] font-bold tracking-tight">{nav.label}</span>
             </button>
           );
@@ -1136,6 +1211,426 @@ export const CashierDashboard: React.FC<CashierDashboardProps> = ({
                   {(analytics?.summary.totalDiscrepancy || grandDiscrepancy) >= 0 ? '+' : ''}
                   {(analytics?.summary.totalDiscrepancy || grandDiscrepancy).toLocaleString()} ETB
                 </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ─── TAB 7: WAITER CALLS ─────────────────────────────────────────────── */}
+        {activeTab === 'waiter-calls' && (
+          <div className="space-y-6 sm:space-y-8">
+            {/* Header & Alarm Controls */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-6">
+              <div>
+                <h1 className="font-display text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-500 flex items-center justify-center text-xl shadow-lg">
+                    🔔
+                  </div>
+                  <span>{t('admin.tabs.waiter-calls')}</span>
+                </h1>
+                <p className="text-xs text-zinc-400 font-medium mt-1">
+                  {t('admin.waiterCalls.subtitle')}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setSoundEnabled((prev) => !prev)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border transition-all flex items-center gap-1.5 cursor-pointer ${
+                    soundEnabled
+                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-400 hover:bg-amber-500/25'
+                      : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:text-zinc-300'
+                  }`}
+                  title={t('admin.waiterCalls.toggleAlarmTitle')}
+                >
+                  {soundEnabled ? (
+                    <>
+                      <Volume2 className="w-4 h-4 text-amber-400 animate-pulse" />
+                      <span>{t('admin.waiterCalls.alarmOn')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <VolumeX className="w-4 h-4" />
+                      <span>{t('admin.waiterCalls.alarmOff')}</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => playWaiterAlarmSound()}
+                  className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-amber-300 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-sm"
+                  title={t('admin.waiterCalls.testAlarmTitle')}
+                >
+                  <Bell className="w-3.5 h-3.5 text-amber-400" />
+                  <span>{t('admin.waiterCalls.testAlarm')}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Filter Bar */}
+            {(() => {
+              const pendingCount = waiterCalls.filter((c) => c.status === 'PENDING').length;
+              const servedCount  = waiterCalls.filter((c) => c.status === 'SERVED').length;
+              const displayed = waiterCalls.filter((c) => {
+                if (waiterCallFilter === 'PENDING') return c.status === 'PENDING';
+                if (waiterCallFilter === 'SERVED')  return c.status === 'SERVED';
+                return true;
+              });
+
+              return (
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between flex-wrap gap-4 bg-[#18120F] border border-amber-500/20 p-3 rounded-2xl shadow-xl">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {([
+                        { key: 'PENDING', label: 'Pending Calls',  count: pendingCount, activeColor: 'bg-zinc-950 text-amber-400',  inactiveColor: 'bg-red-500/20 text-red-400 border border-red-500/30' },
+                        { key: 'SERVED',  label: 'Served History', count: servedCount,  activeColor: 'bg-zinc-950 text-emerald-400', inactiveColor: 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' },
+                        { key: 'ALL',     label: 'All Calls',      count: waiterCalls.length, activeColor: 'bg-zinc-950 text-zinc-200', inactiveColor: 'bg-zinc-800 text-zinc-300' },
+                      ] as const).map((f) => (
+                        <button
+                          key={f.key}
+                          type="button"
+                          onClick={() => setWaiterCallFilter(f.key)}
+                          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                            waiterCallFilter === f.key
+                              ? 'bg-[#D97706] text-zinc-950 shadow-md font-extrabold'
+                              : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                          }`}
+                        >
+                          <span>{f.label}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                            waiterCallFilter === f.key ? f.activeColor : f.inactiveColor
+                          }`}>
+                            {f.count}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+
+                    {pendingCount > 0 && (
+                      <div className="flex items-center gap-2 text-xs font-extrabold text-amber-400 bg-amber-500/15 border border-amber-500/30 px-3.5 py-1.5 rounded-xl animate-pulse">
+                        <span>🚨 {pendingCount} Table Call{pendingCount > 1 ? 's' : ''} Awaiting Response</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {displayed.length === 0 ? (
+                    <div className="bg-[#18120F] border border-zinc-800 rounded-3xl p-12 text-center space-y-3 shadow-xl">
+                      <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mx-auto text-3xl shadow-inner">
+                        🔔
+                      </div>
+                      <h3 className="font-display text-xl font-bold text-white">No Waiter Calls Found</h3>
+                      <p className="text-xs text-zinc-400 max-w-md mx-auto">
+                        {waiterCallFilter === 'PENDING'
+                          ? '✨ All customer table calls have been served and attended to!'
+                          : 'No waiter call logs match your current filter.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                      {displayed.map((req) => {
+                        const isPending = req.status === 'PENDING';
+                        const cleanTableNum = req.tableNumber.replace(/table\s*/i, '').trim();
+                        const displayTable = cleanTableNum
+                          ? `${t('admin.dashboard.table')} ${cleanTableNum}`
+                          : req.tableNumber;
+                        const displayTime =
+                          req.requestedAt === 'Just now'
+                            ? t('admin.waiterCalls.justNow')
+                            : req.requestedAt;
+
+                        return (
+                          <div
+                            key={req.id}
+                            className={`rounded-2xl p-5 space-y-4 shadow-xl transition-all border-2 flex flex-col justify-between ${
+                              isPending
+                                ? 'bg-[#18120F] border-amber-500/80 hover:border-amber-400 shadow-amber-500/10 animate-pulse'
+                                : 'bg-[#140E0C] border-zinc-800/80 opacity-80'
+                            }`}
+                          >
+                            <div className="space-y-3">
+                              <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                                <span className="font-display text-xl font-black text-white flex items-center gap-2">
+                                  <span>{isPending ? '🔔' : '✅'}</span>
+                                  <span className={isPending ? 'text-amber-400 uppercase tracking-wider' : 'text-zinc-300'}>
+                                    {displayTable}
+                                  </span>
+                                </span>
+                                <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${
+                                  isPending
+                                    ? 'text-amber-300 bg-amber-500/20 border border-amber-500/40'
+                                    : 'text-emerald-400 bg-emerald-500/15 border border-emerald-500/30'
+                                }`}>
+                                  {displayTime}
+                                </span>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between text-xs font-semibold text-zinc-300">
+                                  <span>Service Status:</span>
+                                  {isPending ? (
+                                    <span className="text-amber-400 font-bold uppercase tracking-wide flex items-center gap-1.5">
+                                      <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                                      Pending Waiter
+                                    </span>
+                                  ) : (
+                                    <span className="text-emerald-400 font-bold uppercase tracking-wide flex items-center gap-1">
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
+                                      Served & Completed
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-zinc-300 font-medium">
+                                  {t('admin.waiterCalls.needAssistance')}
+                                </p>
+                              </div>
+                            </div>
+
+                            {isPending ? (
+                              <div className="flex items-center gap-2 pt-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleMarkServed(req.id)}
+                                  className="flex-1 py-3 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs tracking-wider uppercase rounded-xl transition-all shadow-lg active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                                >
+                                  <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
+                                  <span>{t('admin.waiterCalls.markAsServed')}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => playWaiterAlarmSound()}
+                                  className="p-3 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-400 rounded-xl transition-all cursor-pointer"
+                                  title={t('admin.waiterCalls.replayAlarm')}
+                                >
+                                  <Volume2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="text-center py-2.5 bg-zinc-900/50 rounded-xl border border-zinc-800/50 text-xs font-bold text-zinc-500">
+                                Served & Resolved
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* ─── TAB 8: CASHIER & POS ────────────────────────────────────────────── */}
+        {activeTab === 'cashier' && (
+          <div className="space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
+              <div>
+                <h1 className="font-display text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl shadow-lg">
+                    🪙
+                  </div>
+                  <span>{t('admin.cashier.title' as any) || 'Cashier POS & Bottle Lid Token Station'}</span>
+                </h1>
+                <p className="text-xs text-zinc-400 font-medium mt-1">
+                  {t('admin.cashier.subtitle' as any) || 'Assign starting credit, record item sales, issue physical bottle lid tokens, and settle daily audit balances.'}
+                </p>
+              </div>
+            </div>
+
+            {posNotification && (
+              <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold text-xs flex items-center gap-3 animate-in fade-in shadow-xl">
+                <span className="text-lg">🪙</span>
+                <span className="flex-1">{posNotification}</span>
+                <button onClick={() => setPosNotification(null)} className="text-zinc-400 hover:text-white">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {/* Active Waiters Credit Bar */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-lg font-bold text-white flex items-center gap-2">
+                  <UserCheck className="w-5 h-5 text-amber-500" />
+                  <span>Select Active Waiter to Issue Tokens</span>
+                </h3>
+                <span className="text-xs text-zinc-400 font-medium">Click waiter to select</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {waiters.filter((w) => w.status === 'ACTIVE').map((w) => {
+                  const isSelected = selectedWaiterId === w.id;
+                  return (
+                    <div
+                      key={w.id}
+                      onClick={() => setSelectedWaiterId(w.id)}
+                      className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative overflow-hidden shadow-xl ${
+                        isSelected
+                          ? 'bg-[#221A16] border-amber-500 shadow-amber-500/10 scale-[1.02]'
+                          : 'bg-[#18120F] border-white/5 hover:border-white/20'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 font-mono text-xs font-black flex items-center justify-center">
+                            {w.code}
+                          </span>
+                          <div>
+                            <h4 className="font-bold text-white text-sm">{w.name}</h4>
+                            <p className="text-[10px] text-zinc-400">{w.phone || 'No phone'}</p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); handleOpenSetCredit(w); }}
+                          className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 text-[11px] font-bold transition-all"
+                        >
+                          Set Credit
+                        </button>
+                      </div>
+
+                      <div className="mt-3 pt-3 border-t border-white/5 grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <p className="text-[10px] text-zinc-400 uppercase font-bold">Daily Starting</p>
+                          <p className="font-mono font-bold text-zinc-200">{w.dailyCredit.toLocaleString()} ETB</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-zinc-400 uppercase font-bold">Available Credit</p>
+                          <p className="font-mono font-extrabold text-amber-400">{w.currentCredit.toLocaleString()} ETB</p>
+                        </div>
+                      </div>
+
+                      {isSelected && (
+                        <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* POS Menu Item Selector */}
+            <div className="space-y-4 pt-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h3 className="font-display text-xl font-bold text-white flex items-center gap-2">
+                    <Receipt className="w-5 h-5 text-amber-500" />
+                    <span>Bottle Lid Token POS</span>
+                  </h3>
+                  <p className="text-xs text-zinc-400">Click any item to record a sale, issue a bottle lid token, and deduct the price from waiter credit.</p>
+                </div>
+                <div className="relative">
+                  <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search items..."
+                    className="pl-9 pr-4 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {MENU_ITEMS
+                  .filter((item) => !searchQuery || item.name.toLowerCase().includes(searchQuery.toLowerCase()))
+                  .map((item) => (
+                    <div
+                      key={item.id}
+                      className="bg-[#18120F] border border-white/5 rounded-2xl p-4 space-y-3 hover:border-amber-500/40 transition-all flex flex-col justify-between shadow-xl group"
+                    >
+                      <div className="space-y-2">
+                        <div className="relative h-28 w-full rounded-xl overflow-hidden bg-black/40 border border-white/5">
+                          <Image src={item.image} alt={item.name} fill className="object-cover group-hover:scale-105 transition-transform" />
+                          <div className="absolute top-2 right-2 bg-black/80 backdrop-blur-md px-2 py-0.5 rounded-lg text-amber-400 font-mono text-xs font-extrabold border border-amber-500/30">
+                            {item.price} ETB
+                          </div>
+                        </div>
+                        <h4 className="font-extrabold text-white text-sm truncate">{item.name}</h4>
+                        <p className="text-[11px] text-zinc-400 line-clamp-2">{item.description}</p>
+                      </div>
+
+                      <button
+                        onClick={() => handleRecordSale(item)}
+                        className="w-full py-2.5 bg-[#C26B08] hover:bg-amber-500 text-zinc-950 font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-md active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer mt-2"
+                      >
+                        <span>🪙 Issue Token ({item.price} ETB)</span>
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+
+            {/* Live Daily Audit Board */}
+            <div className="space-y-4 pt-6 border-t border-white/10">
+              <div>
+                <h3 className="font-display text-2xl font-black text-white tracking-tight flex items-center gap-2">
+                  <Coins className="w-6 h-6 text-amber-500" />
+                  <span>Live Daily Audit Board</span>
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">Track starting credit, items issued, total value, remaining credit, payments, and settlements.</p>
+              </div>
+
+              <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#18120F] shadow-2xl">
+                <table className="w-full text-left text-xs text-white">
+                  <thead className="bg-[#221A16] border-b border-white/10 uppercase text-[10px] font-extrabold text-amber-400 tracking-wider">
+                    <tr>
+                      <th className="py-3 px-4">Waiter</th>
+                      <th className="py-3 px-4">Starting Credit</th>
+                      <th className="py-3 px-4">Items Taken</th>
+                      <th className="py-3 px-4">Total Value</th>
+                      <th className="py-3 px-4">Remaining Credit</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5 font-medium">
+                    {auditData.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-8 text-center text-zinc-500 text-xs font-medium">
+                          No audit data available for today. Start issuing tokens to see records here.
+                        </td>
+                      </tr>
+                    ) : auditData.map((item) => {
+                      const isSettled = item.settlementStatus === 'SETTLED';
+                      return (
+                        <tr key={item.waiterId} className="hover:bg-white/5 transition-colors">
+                          <td className="py-3.5 px-4 font-bold">
+                            <div className="flex items-center gap-2">
+                              <span className="w-7 h-7 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center font-mono text-[10px] font-bold">
+                                {item.waiterCode}
+                              </span>
+                              <p className="text-white font-bold">{item.waiterName}</p>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 font-mono font-bold text-zinc-300">{item.startingCredit.toLocaleString()} ETB</td>
+                          <td className="py-3.5 px-4 font-mono">🪙 {item.itemsTakenCount} tokens</td>
+                          <td className="py-3.5 px-4 font-mono font-extrabold text-amber-400">{item.totalValue.toLocaleString()} ETB</td>
+                          <td className="py-3.5 px-4 font-mono font-bold text-zinc-300">{item.remainingCredit.toLocaleString()} ETB</td>
+                          <td className="py-3.5 px-4">
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                              isSettled
+                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                : 'bg-amber-500/20 text-amber-400 border border-amber-500/30 animate-pulse'
+                            }`}>
+                              {isSettled ? <CheckCircle className="w-3 h-3" /> : '⏳'}
+                              <span>{isSettled ? 'SETTLED' : 'OPEN'}</span>
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <button
+                              onClick={() => handleOpenSettle(item)}
+                              className="px-3.5 py-1.5 rounded-xl bg-[#C26B08] hover:bg-amber-500 text-zinc-950 font-black text-xs transition-all cursor-pointer shadow-md"
+                            >
+                              Settle & Close
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
