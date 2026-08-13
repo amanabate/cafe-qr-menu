@@ -162,3 +162,77 @@ model CafeSettings {
   updatedAt       DateTime @updatedAt
 }
 
+// ─── Cashier & Waiters ───────────────────────────────────────────────────────
+
+model Waiter {
+  id                String                   @id @default(cuid())
+  name              String
+  phone             String?
+  code              String                   @unique
+  status            WaiterStatus             @default(ACTIVE)
+  dailyCredit       Float                    @default(0)
+  currentCredit     Float                    @default(0)
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+  creditLogs        WaiterCreditLog[]
+  tokenTransactions WaiterTokenTransaction[]
+  settlements       WaiterSettlement[]
+}
+
+enum WaiterStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model WaiterCreditLog {
+  id        String   @id @default(cuid())
+  waiterId  String
+  waiter    Waiter   @relation(fields: [waiterId], references: [id], onDelete: Cascade)
+  amount    Float
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+model WaiterTokenTransaction {
+  id         String      @id @default(cuid())
+  waiterId   String
+  waiter     Waiter      @relation(fields: [waiterId], references: [id], onDelete: Cascade)
+  menuItemId String?
+  itemName   String
+  quantity   Int
+  unitPrice  Float
+  totalPrice Float
+  status     TokenStatus @default(ISSUED)
+  createdAt  DateTime    @default(now())
+}
+
+enum TokenStatus {
+  ISSUED
+  SETTLED
+}
+
+model WaiterSettlement {
+  id                String           @id @default(cuid())
+  waiterId          String
+  waiter            Waiter           @relation(fields: [waiterId], references: [id], onDelete: Cascade)
+  date              DateTime         @default(now())
+  startingCredit    Float
+  totalItemsSold    Int
+  totalValue        Float
+  cashCollected     Float            @default(0)
+  transferCollected Float            @default(0)
+  totalCollected    Float            @default(0)
+  expectedAmount    Float
+  discrepancy       Float            @default(0)
+  status            SettlementStatus @default(OPEN)
+  notes             String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+}
+
+enum SettlementStatus {
+  OPEN
+  SETTLED
+}
+
+

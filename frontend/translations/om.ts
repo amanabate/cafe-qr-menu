@@ -214,6 +214,8 @@ export const om: TranslationKeys = {
     tabs: {
       analytics: "Analeetiiksii",
       dashboard: "Daashboordii",
+      cashier: "Kaashera & Token (POS)",
+      waiters: "Keessummeessitoota",
       "waiter-calls": "Waamicha Keessummeessaa",
       waiterCalls: "Waamicha Keessummeessaa",
       menu: "Meenuu",
@@ -539,5 +541,51 @@ export const om: TranslationKeys = {
     markAsServed: "Tajaajilameera Jedhi",
     activeCalls: "Waamicha Keessummeessaa Hojii Irra Jiru",
     tableHeader: "GABATEE {table}",
+  },
+
+  // Delete Confirmation Modal
+  deleteModal: {
+    title: "Mirkaneessa Haqiinsaa",
+    message: "Dhugauma kana haqchuu barbaadduu?",
+    warning: "Tarkaanfiin kun deebi'uu hin danda'u.",
+    confirm: "Eeyyee, Haqi",
+    cancel: "Dhiisi",
+  },
+
+  // Cashier POS & Tokens
+  cashier: {
+    title: "Iddoo Kaashera & Token POS",
+    subtitle: "Kireediti ka'umsa keessummeessaa bulchuu, token oomishaa kennuu fi herrega guyyaa qulqulleessuu.",
+    issueToken: "Token Kenni & Kireediti Hir'isi",
+    recordPayment: "Kaffaltii Galmeessi",
+    dailyAudit: "Gabaasa Herrega Guyyaa",
+    startingCredit: "Kireediti Ka'umsaa",
+    remainingCredit: "Kireediti Hafee",
+    itemsTaken: "Oomishaalee Fudhataman",
+    totalValue: "Gatiin Guutuu",
+    cashCollected: "Kaffaltii Qarshii Handhuuraa",
+    transferCollected: "Kaffaltii Baankii (Transfer)",
+    expectedAmount: "Galii Eeggamu",
+    discrepancy: "Garaaggarummaa / Garaagarummaa",
+    settlementStatus: "Haala Cufiinsa Herregaa",
+    settleDay: "Herrega Guyyaa Cufi",
+    selectWaiter: "Keessummeessaa Filadhu",
+    selectItem: "Oomisha Token Kennamu Filadhu",
+  },
+
+  // Waiters Management
+  waiters: {
+    title: "Bulchiinsa Keessummeessitootaa",
+    subtitle: "Keessummeessitoota galmeessuu, gulaaluu, hojachiisuu/dhaabuu fi kireediti guyyaa murteessuu.",
+    addWaiter: "Keessummeessaa Haaraa Galmeessi",
+    editWaiter: "Akkaawuntii Keessummeessaa Gulaali",
+    waiterName: "Maqaa Guutuu Keessummeessaa",
+    waiterCode: "Koodii Eenyummaa Keessummeessaa",
+    phone: "Lakkoofsa Bilbilaa",
+    dailyCredit: "Daangaa Kireediti Guyyaa (ETB)",
+    status: "Haala Akkaawuntii",
+    active: "HOJII IRRA",
+    inactive: "HOJII IRRA HIN JIRRE",
+    saveWaiter: "Keessummeessaa Olkaa'i",
   },
 };

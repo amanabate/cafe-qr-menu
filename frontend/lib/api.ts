@@ -246,3 +246,143 @@ export const analyticsApi = {
   topItems: (limit = 5) =>
     request<{ menuItem: ApiMenuItem; totalQuantity: number }[]>(`/analytics/top-items?limit=${limit}`),
 };
+
+// ─── Waiters & Cashier Workflow ───────────────────────────────────────────────
+
+export interface ApiWaiter {
+  id: string;
+  name: string;
+  phone?: string | null;
+  code: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  dailyCredit: number;
+  currentCredit: number;
+  createdAt: string;
+  updatedAt: string;
+  tokenTransactions?: ApiWaiterTokenTransaction[];
+  settlements?: ApiWaiterSettlement[];
+}
+
+export interface ApiWaiterTokenTransaction {
+  id: string;
+  waiterId: string;
+  menuItemId?: string | null;
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
+  status: 'ISSUED' | 'SETTLED';
+  createdAt: string;
+}
+
+export interface ApiWaiterSettlement {
+  id: string;
+  waiterId: string;
+  date: string;
+  startingCredit: number;
+  totalItemsSold: number;
+  totalValue: number;
+  cashCollected: number;
+  transferCollected: number;
+  totalCollected: number;
+  expectedAmount: number;
+  discrepancy: number;
+  status: 'OPEN' | 'SETTLED';
+  notes?: string | null;
+  createdAt: string;
+}
+
+export interface ApiDailyAuditItem {
+  waiterId: string;
+  waiterName: string;
+  waiterCode: string;
+  waiterStatus: 'ACTIVE' | 'INACTIVE';
+  startingCredit: number;
+  currentCredit: number;
+  itemsTakenCount: number;
+  totalValue: number;
+  remainingCredit: number;
+  cashCollected: number;
+  transferCollected: number;
+  totalCollected: number;
+  expectedAmount: number;
+  discrepancy: number;
+  settlementStatus: 'OPEN' | 'SETTLED';
+  tokensList: ApiWaiterTokenTransaction[];
+}
+
+export interface ApiCashierAnalytics {
+  period: 'today' | 'week' | 'month' | 'year';
+  summary: {
+    totalIssuedValue: number;
+    totalIssuedCount: number;
+    totalCashRevenue: number;
+    totalTransferRevenue: number;
+    totalRevenue: number;
+    totalDiscrepancy: number;
+  };
+  waiterPerformance: {
+    waiterId: string;
+    waiterName: string;
+    waiterCode: string;
+    itemsCount: number;
+    totalValue: number;
+    cash: number;
+    transfer: number;
+    discrepancy: number;
+  }[];
+  topItemsSold: {
+    name: string;
+    quantity: number;
+    revenue: number;
+  }[];
+}
+
+export const waitersApi = {
+  list: (status?: 'ACTIVE' | 'INACTIVE') => {
+    const qs = status ? `?status=${status}` : '';
+    return request<ApiWaiter[]>(`/waiters${qs}`);
+  },
+  get: (id: string) => request<ApiWaiter>(`/waiters/${id}`),
+  create: (data: Partial<ApiWaiter>) =>
+    request<ApiWaiter>('/waiters', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: Partial<ApiWaiter>) =>
+    request<ApiWaiter>(`/waiters/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  setCredit: (id: string, amount: number, note?: string) =>
+    request<ApiWaiter>(`/waiters/${id}/credit`, {
+      method: 'POST',
+      body: JSON.stringify({ amount, note }),
+    }),
+  delete: (id: string) => request<void>(`/waiters/${id}`, { method: 'DELETE' }),
+};
+
+export const cashierApi = {
+  issueToken: (waiterId: string, menuItemId: string, quantity = 1) =>
+    request<{
+      success: boolean;
+      transaction: ApiWaiterTokenTransaction;
+      waiter: ApiWaiter;
+      tokenIssued: { itemName: string; quantity: number; totalPrice: number; remainingCredit: number };
+    }>('/cashier/issue-token', {
+      method: 'POST',
+      body: JSON.stringify({ waiterId, menuItemId, quantity }),
+    }),
+
+  recordPayment: (waiterId: string, cashAmount: number, transferAmount: number, notes?: string) =>
+    request<ApiWaiterSettlement>('/cashier/record-payment', {
+      method: 'POST',
+      body: JSON.stringify({ waiterId, cashAmount, transferAmount, notes }),
+    }),
+
+  settleDay: (waiterId: string, cashCollected: number, transferCollected: number, notes?: string) =>
+    request<ApiWaiterSettlement>('/cashier/settle-day', {
+      method: 'POST',
+      body: JSON.stringify({ waiterId, cashCollected, transferCollected, notes }),
+    }),
+
+  dailyAudit: () => request<ApiDailyAuditItem[]>('/cashier/daily-audit'),
+
+  analytics: (period: 'today' | 'week' | 'month' | 'year' = 'today') =>
+    request<ApiCashierAnalytics>(`/cashier/analytics?period=${period}`),
+};
+

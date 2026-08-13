@@ -214,6 +214,8 @@ export const am: TranslationKeys = {
     tabs: {
       analytics: "አናሊቲክስ",
       dashboard: "ዳሽቦርድ",
+      cashier: "ካሼር እና ቶከን (POS)",
+      waiters: "አስተናጋጆች",
       "waiter-calls": "የአስተናጋጅ ጥሪዎች",
       waiterCalls: "የአስተናጋጅ ጥሪዎች",
       menu: "ሜኑ",
@@ -539,5 +541,51 @@ export const am: TranslationKeys = {
     markAsServed: "ተስተናግዷል በል",
     activeCalls: "ንቁ የአስተናጋጅ ጥሪዎች",
     tableHeader: "ጠረጴዛ {table}",
+  },
+
+  // Delete Confirmation Modal
+  deleteModal: {
+    title: "የስረዛ ማረጋገጫ",
+    message: "እርግጠኛ ነዎት ይህን መሰረዝ ይፈልጋሉ?",
+    warning: "ይህ እርምጃ ሊመለስ አይችልም።",
+    confirm: "አዎ፣ ሰርዝ",
+    cancel: "ተመለስ",
+  },
+
+  // Cashier POS & Tokens
+  cashier: {
+    title: "የካሼር የቶከን እና የሂሳብ ጣቢያ",
+    subtitle: "የአስተናጋጅ የዕለታዊ ብር ክሬዲት ማስተዳደር፣ የምርት ቶከን መስጠት እና የዕለት ሂሳብ ማጣራት::",
+    issueToken: "ቶከን ስጥ እና ክሬዲት ቀንስ",
+    recordPayment: "የክፍያ ሂሳብ መዝግብ",
+    dailyAudit: "የዕለት ሂሳብ ማጣሪያ ሠሌዳ",
+    startingCredit: "መነሻ ክሬዲት",
+    remainingCredit: "ቀሪ ክሬዲት",
+    itemsTaken: "የተወሰዱ ምርቶች",
+    totalValue: "ጠቅላላ ዋጋ",
+    cashCollected: "በጥሬ ገንዘብ",
+    transferCollected: "በባንክ ትራንስፈር",
+    expectedAmount: "የሚጠበቅ ገቢ",
+    discrepancy: "ልዩነት / ሂሳብ",
+    settlementStatus: "የማጣራት ሁኔታ",
+    settleDay: "ቀኑን ዝጋ እና አጣራ",
+    selectWaiter: "አስተናጋጅ ይምረጡ",
+    selectItem: "ቶከን የሚሰጥበትን ምርት ይምረጡ",
+  },
+
+  // Waiters Management
+  waiters: {
+    title: "የአስተናጋጆች አስተዳደር",
+    subtitle: "አስተናጋጆችን መመዝገብ፣ ማስተካከል፣ ማግበር/ማቦዘን እና የዕለት ክሬዲት መወሰን::",
+    addWaiter: "አዲስ አስተናጋጅ መዝግብ",
+    editWaiter: "አስተናጋጅ አስተካክል",
+    waiterName: "የአስተናጋጅ ሙሉ ስም",
+    waiterCode: "የአስተናጋጅ መለያ ኮድ",
+    phone: "ስልክ ቁጥር",
+    dailyCredit: "የዕለት ክሬዲት ገደብ (ብር)",
+    status: "የአካውንት ሁኔታ",
+    active: "ንቁ",
+    inactive: "ቦዝኗል",
+    saveWaiter: "አስተናጋጅ መዝግብ",
   },
 };

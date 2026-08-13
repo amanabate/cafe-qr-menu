@@ -38,10 +38,19 @@ import {
   Upload,
   Volume2,
   VolumeX,
-  Sparkles
+  Sparkles,
+  Coins,
+  UserCheck,
+  Receipt,
+  Wallet,
+  CreditCard,
+  CheckCircle,
+  AlertTriangle
 } from 'lucide-react';
 import { TableQrCard } from './TableQrCard';
 import { TableQrCardGeneratorModal } from './TableQrCardGeneratorModal';
+import { DeleteConfirmationModal } from './DeleteConfirmationModal';
+import { DailyAuditTable } from './DailyAuditTable';
 import { QRCodeSVG } from 'qrcode.react';
 import { MenuItem } from '@/data/menu';
 import { ADMIN_NAV_ITEMS, NavTab } from '@/config/navigation';
@@ -51,7 +60,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { WaiterRequest } from '@/app/page';
 import { playWaiterAlarmSound } from '@/lib/audio';
-import { categoriesApi, tablesApi, settingsApi, menuItemsApi } from '@/lib/api';
+import { categoriesApi, tablesApi, settingsApi, menuItemsApi, waitersApi, cashierApi, ApiWaiter, ApiDailyAuditItem, ApiCashierAnalytics } from '@/lib/api';
 
 export interface CategoryItem {
   id: string;
@@ -94,6 +103,217 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [isQrStudioModalOpen, setIsQrStudioModalOpen] = useState(false);
   const [selectedQrStudioTableId, setSelectedQrStudioTableId] = useState<string>('TBL-012');
 
+  // Delete Confirmation Modal State
+  const [deleteConfirmState, setDeleteConfirmState] = useState<{
+    isOpen: boolean;
+    title?: string;
+    message?: string;
+    itemName?: string;
+    onConfirm?: () => void;
+  }>({
+    isOpen: false,
+  });
+
+  // Waiter & Cashier Workflow States
+  const [waitersList, setWaitersList] = useState<ApiWaiter[]>([
+    { id: 'w1', name: 'Abebe Kebede', code: 'W-101', phone: '+251 91 111 2222', status: 'ACTIVE', dailyCredit: 5000, currentCredit: 4250, createdAt: '', updatedAt: '' },
+    { id: 'w2', name: 'Tigist Alemu', code: 'W-102', phone: '+251 91 333 4444', status: 'ACTIVE', dailyCredit: 5000, currentCredit: 3800, createdAt: '', updatedAt: '' },
+    { id: 'w3', name: 'Dawit Bekele', code: 'W-103', phone: '+251 91 555 6666', status: 'ACTIVE', dailyCredit: 3000, currentCredit: 3000, createdAt: '', updatedAt: '' },
+  ]);
+  const [dailyAuditList, setDailyAuditList] = useState<ApiDailyAuditItem[]>([]);
+  const [cashierAnalyticsData, setCashierAnalyticsData] = useState<ApiCashierAnalytics | null>(null);
+  const [selectedCashierWaiterId, setSelectedCashierWaiterId] = useState<string>('w1');
+
+  // Waiter Registration Modal State
+  const [isWaiterModalOpen, setIsWaiterModalOpen] = useState(false);
+  const [editingWaiter, setEditingWaiter] = useState<ApiWaiter | null>(null);
+  const [waiterFormName, setWaiterFormName] = useState('');
+  const [waiterFormCode, setWaiterFormCode] = useState('');
+  const [waiterFormPhone, setWaiterFormPhone] = useState('');
+  const [waiterFormCredit, setWaiterFormCredit] = useState('5000');
+  const [waiterFormStatus, setWaiterFormStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
+
+  // Set Credit Modal State
+  const [isCreditModalOpen, setIsCreditModalOpen] = useState(false);
+  const [creditModalWaiter, setCreditModalWaiter] = useState<ApiWaiter | null>(null);
+  const [creditInputAmount, setCreditInputAmount] = useState('5000');
+
+  // POS Token Notification
+  const [posNotification, setPosNotification] = useState<string | null>(null);
+
+  // Settlement Modal State
+  const [isSettleModalOpen, setIsSettleModalOpen] = useState(false);
+  const [settleModalItem, setSettleModalItem] = useState<ApiDailyAuditItem | null>(null);
+  const [settleCashAmount, setSettleCashAmount] = useState('0');
+  const [settleTransferAmount, setSettleTransferAmount] = useState('0');
+  const [settleNotes, setSettleNotes] = useState('');
+
+  const refreshWaitersAndAudit = async () => {
+    try {
+      const waitersData = await waitersApi.list();
+      if (waitersData && waitersData.length > 0) {
+        setWaitersList(waitersData);
+        if (!selectedCashierWaiterId) {
+          setSelectedCashierWaiterId(waitersData[0].id);
+        }
+      }
+      const auditData = await cashierApi.dailyAudit();
+      if (auditData) {
+        setDailyAuditList(auditData);
+      }
+      const periodKey = (timeFilter === 'Today' ? 'today' : timeFilter === 'Week' ? 'week' : timeFilter === 'Month' ? 'month' : 'year') as any;
+      const analyticsRes = await cashierApi.analytics(periodKey);
+      if (analyticsRes) {
+        setCashierAnalyticsData(analyticsRes);
+      }
+    } catch {
+      // Backend fallback
+    }
+  };
+
+  useEffect(() => {
+    refreshWaitersAndAudit();
+  }, [timeFilter]);
+
+  // Waiter Handlers
+  const handleOpenAddWaiter = () => {
+    setEditingWaiter(null);
+    setWaiterFormName('');
+    setWaiterFormCode(`W-${Math.floor(100 + Math.random() * 900)}`);
+    setWaiterFormPhone('');
+    setWaiterFormCredit('5000');
+    setWaiterFormStatus('ACTIVE');
+    setIsWaiterModalOpen(true);
+  };
+
+  const handleOpenEditWaiter = (w: ApiWaiter) => {
+    setEditingWaiter(w);
+    setWaiterFormName(w.name);
+    setWaiterFormCode(w.code);
+    setWaiterFormPhone(w.phone || '');
+    setWaiterFormCredit(w.dailyCredit.toString());
+    setWaiterFormStatus(w.status);
+    setIsWaiterModalOpen(true);
+  };
+
+  const handleSaveWaiter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        name: waiterFormName,
+        code: waiterFormCode,
+        phone: waiterFormPhone,
+        dailyCredit: parseFloat(waiterFormCredit) || 0,
+        status: waiterFormStatus,
+      };
+
+      if (editingWaiter) {
+        await waitersApi.update(editingWaiter.id, payload);
+      } else {
+        await waitersApi.create(payload);
+      }
+      setIsWaiterModalOpen(false);
+      refreshWaitersAndAudit();
+    } catch (err: any) {
+      alert(err.message || 'Failed to save waiter account');
+    }
+  };
+
+  const handleDeleteWaiter = (w: ApiWaiter) => {
+    setDeleteConfirmState({
+      isOpen: true,
+      title: t('admin.deleteModal.title' as any) || 'Delete Confirmation',
+      message: `Are you sure you want to delete waiter account "${w.name}" (${w.code})?`,
+      itemName: `${w.name} (${w.code})`,
+      onConfirm: async () => {
+        try {
+          await waitersApi.delete(w.id);
+          refreshWaitersAndAudit();
+          setDeleteConfirmState({ isOpen: false });
+        } catch (err: any) {
+          alert(err.message || 'Failed to delete waiter');
+        }
+      },
+    });
+  };
+
+  // Cashier Handlers
+  const handleOpenSetCredit = (w: ApiWaiter) => {
+    setCreditModalWaiter(w);
+    setCreditInputAmount(w.dailyCredit.toString() || '5000');
+    setIsCreditModalOpen(true);
+  };
+
+  const handleSaveCredit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!creditModalWaiter) return;
+    try {
+      const amount = parseFloat(creditInputAmount) || 0;
+      await waitersApi.setCredit(creditModalWaiter.id, amount);
+      setIsCreditModalOpen(false);
+      refreshWaitersAndAudit();
+    } catch (err: any) {
+      alert(err.message || 'Failed to update credit');
+    }
+  };
+
+  const handleIssueToken = async (item: MenuItem, qty = 1) => {
+    const targetWaiterId = selectedCashierWaiterId || (waitersList.length > 0 ? waitersList[0].id : '');
+    if (!targetWaiterId) {
+      alert('Please register or select an active waiter first.');
+      return;
+    }
+
+    const waiter = waitersList.find((w) => w.id === targetWaiterId);
+    if (!waiter) return;
+
+    const totalPrice = item.price * qty;
+    if (waiter.currentCredit < totalPrice) {
+      alert(`Insufficient credit for ${waiter.name}! Required: ${totalPrice} ETB, Available: ${waiter.currentCredit} ETB.`);
+      return;
+    }
+
+    try {
+      await cashierApi.issueToken(targetWaiterId, item.id, qty);
+      setPosNotification(`🪙 Token Issued! ${qty}x ${item.name} given to ${waiter.name} (${waiter.code}). Item value of ${totalPrice} ETB deducted from credit.`);
+      setTimeout(() => setPosNotification(null), 5000);
+      refreshWaitersAndAudit();
+    } catch (err: any) {
+      // Local state fallback if backend server isn't reachable
+      setWaitersList((prev) =>
+        prev.map((w) =>
+          w.id === targetWaiterId
+            ? { ...w, currentCredit: Math.max(0, w.currentCredit - totalPrice) }
+            : w
+        )
+      );
+      setPosNotification(`🪙 Token Issued! ${qty}x ${item.name} given to ${waiter.name} (${waiter.code}).`);
+      setTimeout(() => setPosNotification(null), 5000);
+    }
+  };
+
+  const handleOpenSettleDay = (item: ApiDailyAuditItem) => {
+    setSettleModalItem(item);
+    setSettleCashAmount(item.cashCollected.toString());
+    setSettleTransferAmount(item.transferCollected.toString());
+    setSettleNotes('');
+    setIsSettleModalOpen(true);
+  };
+
+  const handleSaveSettleDay = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settleModalItem) return;
+    try {
+      const cash = parseFloat(settleCashAmount) || 0;
+      const transfer = parseFloat(settleTransferAmount) || 0;
+      await cashierApi.settleDay(settleModalItem.waiterId, cash, transfer, settleNotes);
+      setIsSettleModalOpen(false);
+      refreshWaitersAndAudit();
+    } catch (err: any) {
+      alert(err.message || 'Failed to settle daily audit');
+    }
+  };
+
   // Waiter Alarm Sound State & Auto-play effect
   const [soundEnabled, setSoundEnabled] = useState(true);
   const prevPendingCountRef = useRef<number>(
@@ -102,7 +322,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   useEffect(() => {
     const pendingCount = waiterRequests.filter((r) => r.status === 'PENDING').length;
-    // Play sound if a new pending waiter call was received
     if (pendingCount > prevPendingCountRef.current) {
       if (soundEnabled) {
         playWaiterAlarmSound();
@@ -255,11 +474,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const handleDeleteCategory = (id: string) => {
-    if (confirm('Are you sure you want to delete this category?')) {
-      setCategories(categories.filter((c) => c.id !== id));
-      categoriesApi.delete(id).catch(() => {});
-      setIsCategoryModalOpen(false);
-    }
+    const cat = categories.find((c) => c.id === id);
+    setDeleteConfirmState({
+      isOpen: true,
+      title: t('admin.deleteModal.title' as any) || 'Delete Confirmation',
+      message: t('admin.categoriesMgmt.confirmDelete' as any) || 'Are you sure you want to delete this category?',
+      itemName: cat?.name,
+      onConfirm: () => {
+        setCategories(categories.filter((c) => c.id !== id));
+        categoriesApi.delete(id).catch(() => {});
+        setIsCategoryModalOpen(false);
+        setDeleteConfirmState({ isOpen: false });
+      },
+    });
   };
 
   const handleToggleCategoryStatus = (id: string) => {
@@ -510,10 +737,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const handleDeleteTable = (id: string) => {
-    if (confirm('Are you sure you want to delete this table QR?')) {
-      setTables(tables.filter((t) => t.id !== id));
-      setIsTableModalOpen(false);
-    }
+    const tbl = tables.find((t) => t.id === id);
+    const tblName = tbl ? `${tbl.name} (${tbl.id})` : undefined;
+    setDeleteConfirmState({
+      isOpen: true,
+      title: t('admin.deleteModal.title' as any) || 'Delete Confirmation',
+      message: t('admin.tablesMgmt.confirmDelete' as any) || 'Are you sure you want to delete this table?',
+      itemName: tblName,
+      onConfirm: () => {
+        setTables(tables.filter((t) => t.id !== id));
+        tablesApi.delete(id).catch(() => {});
+        setIsTableModalOpen(false);
+        setDeleteConfirmState({ isOpen: false });
+      },
+    });
   };
 
   // QR Code Actions
@@ -779,9 +1016,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // Delete item
   const handleDeleteItem = (id: string) => {
-    if (confirm('Are you sure you want to delete this menu item?')) {
-      onUpdateMenuItems(menuItems.filter((item) => item.id !== id));
-    }
+    const item = menuItems.find((i) => i.id === id);
+    setDeleteConfirmState({
+      isOpen: true,
+      title: t('admin.deleteModal.title' as any) || 'Delete Confirmation',
+      message: t('admin.menuMgmt.confirmDelete' as any) || 'Are you sure you want to delete this menu item?',
+      itemName: item?.name,
+      onConfirm: () => {
+        onUpdateMenuItems(menuItems.filter((i) => i.id !== id));
+        menuItemsApi.delete(id).catch(() => {});
+        setDeleteConfirmState({ isOpen: false });
+      },
+    });
   };
 
   // Open Edit Modal
@@ -966,7 +1212,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {ADMIN_NAV_ITEMS.filter((item) => item.id !== 'settings').map((nav) => {
               const Icon = nav.icon;
               const isActive = activeTab === nav.id;
-              const isAnalytics = nav.id === 'analytics';
               const navLabel = t(`admin.tabs.${nav.id}` as any) || nav.label;
               const isWaiterCalls = nav.id === 'waiter-calls';
               const pendingCallsCount = waiterRequests.filter((r) => r.status === 'PENDING').length;
@@ -998,35 +1243,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </span>
                     )}
                   </button>
-
-                  {/* Analytics Time Filter Sub-Navigation */}
-                  {isAnalytics && (
-                    <div className="pl-8 pr-2 py-1 space-y-1">
-                      {(['Today', 'Week', 'Month', 'Year'] as const).map((filter) => {
-                        const isSelected = activeTab === 'analytics' && timeFilter === filter;
-                        const filterKey = filter === 'Today' ? 'today' : filter === 'Week' ? 'thisWeek' : filter === 'Month' ? 'thisMonth' : 'thisYear';
-                        const filterLabel = t(`dateRange.${filterKey}` as any) || filter;
-
-                        return (
-                          <button
-                            key={filter}
-                            onClick={() => {
-                              setActiveTab('analytics');
-                              setTimeFilter(filter);
-                            }}
-                            className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                              isSelected
-                                ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                                : 'text-zinc-500 hover:text-zinc-300 hover:bg-white/5'
-                            }`}
-                          >
-                            <span>{filterLabel}</span>
-                            {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -1692,6 +1908,274 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             </div>
 
+          </div>
+        )}
+
+        {/* VIEW: CASHIER POS & TOKENS STATION */}
+        {activeTab === 'cashier' && (
+          <div className="space-y-8">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
+              <div>
+                <h1 className="font-display text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl shadow-lg">
+                    🪙
+                  </div>
+                  <span>{t('admin.cashier.title' as any) || 'Cashier POS & Bottle Lid Token Station'}</span>
+                </h1>
+                <p className="text-xs text-zinc-400 font-medium mt-1">
+                  {t('admin.cashier.subtitle' as any) || 'Assign starting credit, record item sales, issue physical bottle lid tokens, and settle daily audit balances.'}
+                </p>
+              </div>
+            </div>
+
+            {/* Notification Toast */}
+            {posNotification && (
+              <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold text-xs flex items-center gap-3 animate-in fade-in shadow-xl">
+                <span className="text-lg">🪙</span>
+                <span className="flex-1">{posNotification}</span>
+                <button onClick={() => setPosNotification(null)} className="text-zinc-400 hover:text-white">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {/* Active Waiters Credit Bar */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-lg font-bold text-white flex items-center gap-2">
+                  <UserCheck className="w-5 h-5 text-amber-500" />
+                  <span>Select Active Waiter to Issue Tokens</span>
+                </h3>
+                <span className="text-xs text-zinc-400 font-medium">Click waiter to select</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {waitersList.filter(w => w.status === 'ACTIVE').map((w) => {
+                  const isSelected = selectedCashierWaiterId === w.id;
+                  return (
+                    <div
+                      key={w.id}
+                      onClick={() => setSelectedCashierWaiterId(w.id)}
+                      className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative overflow-hidden shadow-xl ${
+                        isSelected
+                          ? 'bg-[#221A16] border-amber-500 shadow-amber-500/10 scale-[1.02]'
+                          : 'bg-[#18120F] border-white/5 hover:border-white/20'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 font-mono text-xs font-black flex items-center justify-center">
+                            {w.code}
+                          </span>
+                          <div>
+                            <h4 className="font-bold text-white text-sm">{w.name}</h4>
+                            <p className="text-[10px] text-zinc-400">{w.phone || 'No phone'}</p>
+                          </div>
+                        </div>
+
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenSetCredit(w);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 text-[11px] font-bold transition-all"
+                        >
+                          Set Credit
+                        </button>
+                      </div>
+
+                      <div className="mt-3 pt-3 border-t border-white/5 grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <p className="text-[10px] text-zinc-400 uppercase font-bold">Daily Starting</p>
+                          <p className="font-mono font-bold text-zinc-200">{w.dailyCredit.toLocaleString()} ETB</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-zinc-400 uppercase font-bold">Available Credit</p>
+                          <p className="font-mono font-extrabold text-amber-400">{w.currentCredit.toLocaleString()} ETB</p>
+                        </div>
+                      </div>
+
+                      {isSelected && (
+                        <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* POS Menu Item Selector for Token Issuance */}
+            <div className="space-y-4 pt-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h3 className="font-display text-xl font-bold text-white flex items-center gap-2">
+                    <Receipt className="w-5 h-5 text-amber-500" />
+                    <span>Bottle Lid Token POS</span>
+                  </h3>
+                  <p className="text-xs text-zinc-400">Click any item to record sale, issue bottle lid token, and deduct price from waiter credit.</p>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-3 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search items..."
+                      className="pl-9 pr-4 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs focus:border-amber-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Items Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {menuItems
+                  .filter((item) => !searchQuery || item.name.toLowerCase().includes(searchQuery.toLowerCase()))
+                  .map((item) => (
+                    <div
+                      key={item.id}
+                      className="bg-[#18120F] border border-white/5 rounded-2xl p-4 space-y-3 hover:border-amber-500/40 transition-all flex flex-col justify-between shadow-xl group"
+                    >
+                      <div className="space-y-2">
+                        <div className="relative h-28 w-full rounded-xl overflow-hidden bg-black/40 border border-white/5">
+                          <Image src={item.image} alt={item.name} fill className="object-cover group-hover:scale-105 transition-transform" />
+                          <div className="absolute top-2 right-2 bg-black/80 backdrop-blur-md px-2 py-0.5 rounded-lg text-amber-400 font-mono text-xs font-extrabold border border-amber-500/30">
+                            {item.price} ETB
+                          </div>
+                        </div>
+
+                        <h4 className="font-extrabold text-white text-sm truncate">{item.name}</h4>
+                        <p className="text-[11px] text-zinc-400 line-clamp-2">{item.description}</p>
+                      </div>
+
+                      <button
+                        onClick={() => handleIssueToken(item, 1)}
+                        className="w-full py-2.5 bg-[#C26B08] hover:bg-amber-500 text-zinc-950 font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-md active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer mt-2"
+                      >
+                        <span>🪙 Issue Token ({item.price} ETB)</span>
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+
+            {/* Live Daily Audit Board Section */}
+            <div className="space-y-4 pt-6 border-t border-white/10">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-display text-2xl font-black text-white tracking-tight flex items-center gap-2">
+                    <Coins className="w-6 h-6 text-amber-500" />
+                    <span>Live Daily Audit Board</span>
+                  </h3>
+                  <p className="text-xs text-zinc-400">Track starting credit, items issued, total value, remaining credit, payments, and settlements.</p>
+                </div>
+              </div>
+
+              <DailyAuditTable auditData={dailyAuditList} onSettleDay={handleOpenSettleDay} />
+            </div>
+          </div>
+        )}
+
+        {/* VIEW: WAITERS MANAGEMENT */}
+        {activeTab === 'waiters' && (
+          <div className="space-y-8">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
+              <div>
+                <h1 className="font-display text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl shadow-lg">
+                    👤
+                  </div>
+                  <span>{t('admin.waiters.title' as any) || 'Waiters Management'}</span>
+                </h1>
+                <p className="text-xs text-zinc-400 font-medium mt-1">
+                  {t('admin.waiters.subtitle' as any) || 'Register, edit, activate/deactivate waiters, and set daily Birr credit limits.'}
+                </p>
+              </div>
+
+              <button
+                onClick={handleOpenAddWaiter}
+                className="px-5 py-2.5 bg-[#C26B08] hover:bg-amber-500 text-zinc-950 font-extrabold text-xs uppercase tracking-wider rounded-xl transition-all shadow-lg active:scale-95 flex items-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4 stroke-[3]" />
+                <span>{t('admin.waiters.addWaiter' as any) || 'Register New Waiter'}</span>
+              </button>
+            </div>
+
+            {/* Waiters Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {waitersList.map((w) => {
+                const isActive = w.status === 'ACTIVE';
+                return (
+                  <div
+                    key={w.id}
+                    className="bg-[#18120F] border border-white/10 rounded-3xl p-5 space-y-4 hover:border-amber-500/40 transition-all shadow-2xl relative overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between border-b border-white/5 pb-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 font-mono text-sm font-black flex items-center justify-center">
+                          {w.code}
+                        </div>
+                        <div>
+                          <h3 className="font-display text-lg font-bold text-white">{w.name}</h3>
+                          <p className="text-xs text-zinc-400">{w.phone || 'No phone number'}</p>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full ${
+                          isActive
+                            ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                            : 'bg-zinc-800 text-zinc-500 border border-zinc-700'
+                        }`}
+                      >
+                        {w.status}
+                      </span>
+                    </div>
+
+                    <div className="bg-[#110d0b] border border-white/5 p-3.5 rounded-2xl grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <p className="text-[10px] text-zinc-400 uppercase font-bold">Daily Starting Credit</p>
+                        <p className="font-mono font-extrabold text-zinc-200">{w.dailyCredit.toLocaleString()} ETB</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-zinc-400 uppercase font-bold">Available Balance</p>
+                        <p className="font-mono font-black text-amber-400">{w.currentCredit.toLocaleString()} ETB</p>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-white/5 pt-3 flex items-center justify-between">
+                      <button
+                        onClick={() => handleOpenSetCredit(w)}
+                        className="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 text-xs font-bold transition-all cursor-pointer"
+                      >
+                        Set Daily Credit
+                      </button>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => handleDeleteWaiter(w)}
+                          className="p-2 rounded-xl bg-red-950/40 hover:bg-red-900 border border-red-500/30 text-red-400 hover:text-white transition-colors cursor-pointer"
+                          title="Delete Waiter"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleOpenEditWaiter(w)}
+                          className="px-3.5 py-1.5 rounded-xl bg-[#241C18] hover:bg-white/10 text-xs font-extrabold text-zinc-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer uppercase"
+                        >
+                          <Pencil className="w-3.5 h-3.5 text-zinc-400" />
+                          <span>Edit</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -2475,6 +2959,44 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             </div>
 
+            {/* CASHIER & WAITER RECONCILIATION ANALYTICS SECTION */}
+            <div className="space-y-4 pt-6 border-t border-white/10">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-display text-xl font-extrabold text-white flex items-center gap-2">
+                    <Coins className="w-5 h-5 text-amber-500" />
+                    <span>Waiter Activity & Cashier Financial Reconciliation ({timeFilter})</span>
+                  </h3>
+                  <p className="text-xs text-zinc-400">Overview of waiter sales performance, token counts, payment types (Cash vs Bank Transfer), and discrepancy records.</p>
+                </div>
+              </div>
+
+              {/* Waiter Performance Breakdown */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-[#18120F] border border-white/5 p-4 rounded-2xl space-y-1">
+                  <p className="text-[10px] font-bold text-zinc-400 uppercase">Total Tokens Value Issued</p>
+                  <p className="font-display text-2xl font-black text-amber-400">
+                    {(cashierAnalyticsData?.summary.totalIssuedValue || dailyAuditList.reduce((s, a) => s + a.totalValue, 0)).toLocaleString()} ETB
+                  </p>
+                </div>
+
+                <div className="bg-[#18120F] border border-white/5 p-4 rounded-2xl space-y-1">
+                  <p className="text-[10px] font-bold text-zinc-400 uppercase">Cash & Transfer Revenue</p>
+                  <p className="font-display text-2xl font-black text-emerald-400">
+                    {(cashierAnalyticsData?.summary.totalRevenue || dailyAuditList.reduce((s, a) => s + a.totalCollected, 0)).toLocaleString()} ETB
+                  </p>
+                </div>
+
+                <div className="bg-[#18120F] border border-white/5 p-4 rounded-2xl space-y-1">
+                  <p className="text-[10px] font-bold text-zinc-400 uppercase">Audit Discrepancy Total</p>
+                  <p className={`font-display text-2xl font-black ${(cashierAnalyticsData?.summary.totalDiscrepancy || 0) < 0 ? 'text-red-400' : 'text-emerald-400'}`}>
+                    {(cashierAnalyticsData?.summary.totalDiscrepancy || 0) >= 0 ? '+' : ''}
+                    {(cashierAnalyticsData?.summary.totalDiscrepancy || dailyAuditList.reduce((s, a) => s + a.discrepancy, 0)).toLocaleString()} ETB
+                  </p>
+                </div>
+              </div>
+            </div>
+
           </div>
         )}
 
@@ -2814,15 +3336,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </button>
                       </div>
 
-                      {/* Right Edit Button */}
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditTable(table)}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#241C18] hover:bg-white/10 text-xs font-extrabold text-zinc-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer uppercase tracking-wider"
-                      >
-                        <Pencil className="w-3.5 h-3.5 text-zinc-400" />
-                        <span>{t('admin.tablesMgmt.edit')}</span>
-                      </button>
+                      {/* Right Edit & Delete Buttons */}
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTable(table.id)}
+                          className="p-2 rounded-xl bg-red-950/40 hover:bg-red-900 border border-red-500/30 text-red-400 hover:text-white transition-colors cursor-pointer"
+                          title={t('admin.tablesMgmt.delete')}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditTable(table)}
+                          className="px-3.5 py-1.5 rounded-xl bg-[#241C18] hover:bg-white/10 text-xs font-extrabold text-zinc-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer uppercase tracking-wider"
+                        >
+                          <Pencil className="w-3.5 h-3.5 text-zinc-400" />
+                          <span>{t('admin.tablesMgmt.edit')}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -3421,6 +3953,242 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
       )}
 
+      {/* ADD / EDIT WAITER MODAL */}
+      {isWaiterModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-[#18120F] border border-amber-500/40 rounded-2xl p-6 max-w-md w-full space-y-5 text-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="font-display text-xl font-bold text-amber-500">
+                {editingWaiter ? t('admin.waiters.editWaiter' as any) || 'Edit Waiter Account' : t('admin.waiters.addWaiter' as any) || 'Register New Waiter'}
+              </h3>
+              <button onClick={() => setIsWaiterModalOpen(false)} className="text-zinc-400 hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveWaiter} className="space-y-4 text-xs">
+              <div>
+                <label className="font-bold text-zinc-300">{t('admin.waiters.waiterName' as any) || 'Waiter Full Name'}</label>
+                <input
+                  type="text"
+                  required
+                  value={waiterFormName}
+                  onChange={(e) => setWaiterFormName(e.target.value)}
+                  placeholder="e.g. Abebe Kebede"
+                  className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white focus:border-amber-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-zinc-300">{t('admin.waiters.waiterCode' as any) || 'ID Badge Code'}</label>
+                  <input
+                    type="text"
+                    required
+                    value={waiterFormCode}
+                    onChange={(e) => setWaiterFormCode(e.target.value)}
+                    placeholder="e.g. W-101"
+                    className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white font-mono uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-zinc-300">{t('admin.waiters.phone' as any) || 'Phone Number'}</label>
+                  <input
+                    type="text"
+                    value={waiterFormPhone}
+                    onChange={(e) => setWaiterFormPhone(e.target.value)}
+                    placeholder="+251 91 123 4567"
+                    className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-zinc-300">{t('admin.waiters.dailyCredit' as any) || 'Daily Starting Credit Limit (ETB)'}</label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  value={waiterFormCredit}
+                  onChange={(e) => setWaiterFormCredit(e.target.value)}
+                  placeholder="5000"
+                  className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white font-mono focus:border-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-zinc-300">{t('admin.waiters.status' as any) || 'Account Status'}</label>
+                <div className="grid grid-cols-2 gap-2 mt-1">
+                  <button
+                    type="button"
+                    onClick={() => setWaiterFormStatus('ACTIVE')}
+                    className={`py-2 rounded-xl font-bold border transition-all cursor-pointer ${
+                      waiterFormStatus === 'ACTIVE'
+                        ? 'bg-amber-500/20 border-amber-500 text-amber-400'
+                        : 'bg-zinc-900 border-zinc-700 text-zinc-400'
+                    }`}
+                  >
+                    • {t('admin.waiters.active' as any) || 'ACTIVE'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWaiterFormStatus('INACTIVE')}
+                    className={`py-2 rounded-xl font-bold border transition-all cursor-pointer ${
+                      waiterFormStatus === 'INACTIVE'
+                        ? 'bg-zinc-800 border-zinc-600 text-zinc-300'
+                        : 'bg-zinc-900 border-zinc-700 text-zinc-400'
+                    }`}
+                  >
+                    • {t('admin.waiters.inactive' as any) || 'INACTIVE'}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 bg-[#C26B08] hover:bg-amber-500 text-zinc-950 font-bold uppercase rounded-xl transition-all shadow-lg mt-2 cursor-pointer"
+              >
+                {t('admin.waiters.saveWaiter' as any) || 'Save Waiter Account'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* SET DAILY CREDIT MODAL */}
+      {isCreditModalOpen && creditModalWaiter && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-[#18120F] border border-amber-500/40 rounded-2xl p-6 max-w-md w-full space-y-5 text-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="font-display text-xl font-bold text-amber-500">
+                Set Daily Starting Credit — {creditModalWaiter.name} ({creditModalWaiter.code})
+              </h3>
+              <button onClick={() => setIsCreditModalOpen(false)} className="text-zinc-400 hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCredit} className="space-y-4 text-xs">
+              <div>
+                <label className="font-bold text-zinc-300">Daily Starting Credit Amount (ETB)</label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  value={creditInputAmount}
+                  onChange={(e) => setCreditInputAmount(e.target.value)}
+                  placeholder="5000"
+                  className="w-full mt-1 p-3 rounded-xl bg-zinc-900 border border-amber-500/40 text-amber-400 font-mono text-lg font-bold focus:outline-none"
+                />
+                <p className="text-[10px] text-zinc-400 mt-1">
+                  Cashier records the starting money/credit limit issued to this waiter for the shift.
+                </p>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsCreditModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl bg-zinc-900 text-zinc-300 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-[#C26B08] hover:bg-amber-500 text-zinc-950 font-bold uppercase shadow-lg"
+                >
+                  Update Credit
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* DAILY SETTLEMENT MODAL */}
+      {isSettleModalOpen && settleModalItem && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-[#18120F] border border-amber-500/40 rounded-2xl p-6 max-w-lg w-full space-y-5 text-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="font-display text-xl font-bold text-amber-500">
+                Settle Daily Audit — {settleModalItem.waiterName} ({settleModalItem.waiterCode})
+              </h3>
+              <button onClick={() => setIsSettleModalOpen(false)} className="text-zinc-400 hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSettleDay} className="space-y-4 text-xs">
+              <div className="bg-zinc-900/80 p-3.5 rounded-xl border border-white/5 space-y-2">
+                <div className="flex justify-between text-zinc-300">
+                  <span>Starting Credit:</span>
+                  <span className="font-mono font-bold text-white">{settleModalItem.startingCredit.toLocaleString()} ETB</span>
+                </div>
+                <div className="flex justify-between text-zinc-300">
+                  <span>Total Bottle Lid Tokens Issued:</span>
+                  <span className="font-mono font-bold text-amber-400">🪙 {settleModalItem.itemsTakenCount} items</span>
+                </div>
+                <div className="flex justify-between text-zinc-300">
+                  <span>Expected Total Value Sold:</span>
+                  <span className="font-mono font-extrabold text-amber-400">{settleModalItem.totalValue.toLocaleString()} ETB</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-zinc-300">Cash Amount Collected (ETB)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={settleCashAmount}
+                    onChange={(e) => setSettleCashAmount(e.target.value)}
+                    className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-emerald-400 font-mono font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-zinc-300">Bank Transfer Amount (ETB)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={settleTransferAmount}
+                    onChange={(e) => setSettleTransferAmount(e.target.value)}
+                    className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-sky-400 font-mono font-bold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-zinc-300">Settlement Notes / Remarks</label>
+                <textarea
+                  rows={2}
+                  value={settleNotes}
+                  onChange={(e) => setSettleNotes(e.target.value)}
+                  placeholder="Optional cashier audit notes..."
+                  className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsSettleModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl bg-zinc-900 text-zinc-300 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold uppercase shadow-lg"
+                >
+                  Confirm Settlement & Close Day
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* PREMIUM PHYSICAL QR CARD STUDIO MODAL */}
       <TableQrCardGeneratorModal
         isOpen={isQrStudioModalOpen}
@@ -3436,6 +4204,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         activeTab={activeTab}
         onTabChange={setActiveTab}
         pendingWaiterCallsCount={waiterRequests.filter((r) => r.status === 'PENDING').length}
+      />
+
+      {/* PROFESSIONAL DELETE CONFIRMATION POPUP */}
+      <DeleteConfirmationModal
+        isOpen={deleteConfirmState.isOpen}
+        title={deleteConfirmState.title}
+        message={deleteConfirmState.message}
+        itemName={deleteConfirmState.itemName}
+        onClose={() => setDeleteConfirmState({ isOpen: false })}
+        onConfirm={() => {
+          if (deleteConfirmState.onConfirm) {
+            deleteConfirmState.onConfirm();
+          }
+        }}
       />
     </div>
   );

@@ -12,6 +12,8 @@ import ordersRouter from './routes/orders';
 import analyticsRouter from './routes/analytics';
 import tablesRouter from './routes/tables';
 import settingsRouter from './routes/settings';
+import waitersRouter from './routes/waiters';
+import cashierRouter from './routes/cashier';
 
 const app = express();
 const PORT = parseInt(process.env.PORT ?? '4000', 10);
@@ -40,6 +42,8 @@ app.use('/api/orders', ordersRouter);
 app.use('/api/analytics', analyticsRouter);
 app.use('/api/tables', tablesRouter);
 app.use('/api/settings', settingsRouter);
+app.use('/api/waiters', waitersRouter);
+app.use('/api/cashier', cashierRouter);
 
 // ─── 404 handler ──────────────────────────────────────────────────────────────
 app.use((_req, res) => {

@@ -212,6 +212,8 @@ export const en = {
     tabs: {
       analytics: "Analytics",
       dashboard: "Dashboard",
+      cashier: "Cashier & POS",
+      waiters: "Waiters",
       "waiter-calls": "Waiter Calls",
       waiterCalls: "Waiter Calls",
       menu: "Menu",
@@ -537,6 +539,52 @@ export const en = {
     markAsServed: "Mark as Served",
     activeCalls: "Active Waiter Calls",
     tableHeader: "TABLE {table}",
+  },
+
+  // Delete Confirmation Modal
+  deleteModal: {
+    title: "Delete Confirmation",
+    message: "Are you sure you want to delete this?",
+    warning: "This action cannot be undone.",
+    confirm: "Yes, Delete",
+    cancel: "Cancel",
+  },
+
+  // Cashier POS & Tokens
+  cashier: {
+    title: "Cashier POS & Token Station",
+    subtitle: "Manage daily waiter credits, record item sales, issue physical bottle lid tokens, and settle daily accounts.",
+    issueToken: "Issue Token & Deduct Credit",
+    recordPayment: "Record Payment Settlement",
+    dailyAudit: "Live Daily Audit Board",
+    startingCredit: "Starting Credit",
+    remainingCredit: "Remaining Credit",
+    itemsTaken: "Items Issued",
+    totalValue: "Total Value",
+    cashCollected: "Cash Revenue",
+    transferCollected: "Bank Transfer",
+    expectedAmount: "Expected Revenue",
+    discrepancy: "Difference / Discrepancy",
+    settlementStatus: "Settlement Status",
+    settleDay: "Settle & Close Day",
+    selectWaiter: "Select Active Waiter",
+    selectItem: "Select Item to Issue Token",
+  },
+
+  // Waiters Management
+  waiters: {
+    title: "Waiters Management",
+    subtitle: "Register, edit, activate/deactivate waiters, and set daily Birr credit limits.",
+    addWaiter: "Register New Waiter",
+    editWaiter: "Edit Waiter Account",
+    waiterName: "Waiter Full Name",
+    waiterCode: "Waiter ID Badge Code",
+    phone: "Phone Number",
+    dailyCredit: "Daily Credit Limit (ETB)",
+    status: "Account Status",
+    active: "ACTIVE",
+    inactive: "INACTIVE",
+    saveWaiter: "Save Waiter Account",
   },
 };
 
